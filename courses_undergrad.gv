@@ -6,7 +6,8 @@ digraph current {
 	-> "Fall 2020" -> "Winter 2020-21" -> "Spring 2021" -> "Summer 2021"
 	-> "Fall 2021" -> "Spring 2022" -> "Summer 2022"
 	-> "Fall 2022" -> "Spring 2023"
-	-> "Fall 2023" -> "Spring 2024";
+	-> "Fall 2023" -> "Spring 2024"
+	-> "Fall 2025" -> "Spring 2026";
     }
 
     "Fall 2019"      [label="\N\n15 credits"]
@@ -22,6 +23,8 @@ digraph current {
     "Spring 2023"    [label="\N\n20 credits"]
     "Fall 2023"      [label="\N\n15 credits"]
     "Spring 2024"    [label="\N\n17 credits"]
+    "Fall 2025"      [label="\N\n10 credits"]
+    "Spring 2026"      [label="\N\n12 credits"]
 
     {node [shape=none,margin=0];
 	{ rank = same; "Fall 2019"; "SPNS 102D"; "M 181Q"; "HONR 201US"; "CHMY 151"; }
@@ -37,6 +40,8 @@ digraph current {
 	{ rank = same; "Spring 2023"; "EGEN 488-1"; "EELE 321"; "EELE 317"; "EELE 308"; "ECHM 443"; "ECHM 424"; "ECHM 412R"; }
 	{ rank = same; "Fall 2023"; "HONR 400"; "EELE 488R"; "EELE 334"; "CSCI 466"; "CSCI 246"; }
 	{ rank = same; "Spring 2024"; "HONR 406"; "EELE 489R"; "EELE 487"; "EELE 484"; "EELE 465"; "ECHM 407"; }
+	{ rank = same; "Fall 2025"; "ECE 560"; "ECE 563"; "ECE 564"; "ECE 600"; }
+	{ rank = same; "Spring 2026"; "ECE 506"; "ECE 546"; "ECE 721"; "ECE 745"; }
     }
 
     // Course labels
@@ -707,6 +712,90 @@ digraph current {
 		<TR><TD COLSPAN="3">Critical Perspectives in Leadership</TD></TR>
 		</TABLE>>];
 
+    // Fall 2025
+
+    "ECE 560" [label=<
+		<TABLE BORDER="3" CELLBORDER="2" CELLSPACING="0" CELLPADDING="4">
+		<TR>
+		<TD>\N</TD>
+		<TD>A. Dean</TD>
+		<TD>3</TD>
+		</TR>
+		<TR><TD COLSPAN="3">Embedded System Architectures</TD></TR>
+		</TABLE>>];
+
+    "ECE 563" [label=<
+		<TABLE BORDER="3" CELLBORDER="2" CELLSPACING="0" CELLPADDING="4">
+		<TR>
+		<TD>\N</TD>
+		<TD>E. Rotenberg</TD>
+		<TD>3</TD>
+		</TR>
+		<TR><TD COLSPAN="3">Microprocessor Architecture</TD></TR>
+		</TABLE>>];
+
+    "ECE 564" [label=<
+		<TABLE BORDER="3" CELLBORDER="2" CELLSPACING="0" CELLPADDING="4">
+		<TR>
+		<TD>\N</TD>
+		<TD>P. Franzon</TD>
+		<TD>3</TD>
+		</TR>
+		<TR><TD COLSPAN="3">ASIC and FPGA Design with Verilog</TD></TR>
+		</TABLE>>];
+
+    "ECE 600" [label=<
+		<TABLE BORDER="3" CELLBORDER="2" CELLSPACING="0" CELLPADDING="4">
+		<TR>
+		<TD>\N</TD>
+		<TD>S. Concini</TD>
+		<TD>1</TD>
+		</TR>
+		<TR><TD COLSPAN="3">Graduate Orientation</TD></TR>
+		</TABLE>>];
+
+    // Spring 2026
+
+    "ECE 506" [label=<
+		<TABLE BORDER="3" CELLBORDER="2" CELLSPACING="0" CELLPADDING="4">
+		<TR>
+		<TD>\N</TD>
+		<TD>G. Byrd</TD>
+		<TD>3</TD>
+		</TR>
+		<TR><TD COLSPAN="3">Architecture of Parallel Computers</TD></TR>
+		</TABLE>>];
+
+    "ECE 546" [label=<
+		<TABLE BORDER="3" CELLBORDER="2" CELLSPACING="0" CELLPADDING="4">
+		<TR>
+		<TD>\N</TD>
+		<TD>W. Davis</TD>
+		<TD>3</TD>
+		</TR>
+		<TR><TD COLSPAN="3">VLSI Systems Design</TD></TR>
+		</TABLE>>];
+
+    "ECE 721" [label=<
+		<TABLE BORDER="3" CELLBORDER="2" CELLSPACING="0" CELLPADDING="4">
+		<TR>
+		<TD>\N</TD>
+		<TD>E. Rotenberg</TD>
+		<TD>3</TD>
+		</TR>
+		<TR><TD COLSPAN="3">Advanced Microarchitecture</TD></TR>
+		</TABLE>>];
+
+    "ECE 745" [label=<
+		<TABLE BORDER="3" CELLBORDER="2" CELLSPACING="0" CELLPADDING="4">
+		<TR>
+		<TD>\N</TD>
+		<TD>B. Oden</TD>
+		<TD>3</TD>
+		</TR>
+		<TR><TD COLSPAN="3">ASIC Verification</TD></TR>
+		</TABLE>>];
+
     // Course pre- & co- requisites
 
     // Spring 2020
@@ -791,4 +880,8 @@ digraph current {
     "PHSX 222" -> "EELE 484";
     "EELE 488R" -> "EELE 489R";
     "HONR 202IH" -> "HONR 406";
+
+    // Spring 2026
+    "ECE 563" -> "ECE 721";
+    "ECE 564" -> "ECE 745";
 }
