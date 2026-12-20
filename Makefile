@@ -1,8 +1,8 @@
 .PHONY: all clean pdf svg
 
 FONT := Iosevka Curly Slab
-INKARGS := --batch-process --export-area-drawing --export-margin=5
-DOTARGS := -Tsvg:cairo -Nfontname="$(FONT)" -Efontname="$(FONT)"
+INKARGS := --batch-process --export-area-page
+DOTARGS := -Tsvg:cairo -Gpad=0.5 -Nfontname="$(FONT)" -Efontname="$(FONT)"
 
 SOURCES := $(wildcard *.gv)
 
