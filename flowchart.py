@@ -17,13 +17,19 @@ Terms are listed in order, each with the courses taken that term:
     coreqs = ["EGEN 310R"]
     exceptions = ["ECHM 328"]
 
-Courses are coloured by subject group, listed in the legend in order:
+Courses are coloured by group, listed in the legend in order:
 
     [[group]]
     name = "Chemical engineering"
     subjects = ["ECHM", "EBIO"]
 
-Every course's subject (the code before the space) must be in one group.
+    [[group]]
+    name = "Computer architecture"
+    courses = ["ECE 506", "ECE 563"]
+
+A group takes whole subjects (the code before the space), single courses,
+or both; a course listed by code joins that group rather than its
+subject's. Every course must fall in one group.
 Groups take palette colours in order unless they set color (any Graphviz
 colour, such as "white" or "#e0e0e0").
 Instructors render as given initial and family name ("R. Anderson"); an
@@ -87,6 +93,7 @@ class Term:
 class Group:
     name: str
     subjects: tuple[str, ...]
+    courses: tuple[str, ...]
     color: str
 
 
@@ -99,11 +106,15 @@ class Chart:
         return self.group_of(course).color if self.groups else "white"
 
     def group_of(self, course: Course) -> Group:
+        """Find a course's group: by its code first, then by its subject."""
+        for group in self.groups:
+            if course.code in group.courses:
+                return group
         subject = course.code.split()[0]
         for group in self.groups:
             if subject in group.subjects:
                 return group
-        raise DataError(f"{course.code}: subject {subject} is in no group")
+        raise DataError(f"{course.code}: course is in no group")
 
 
 # Light fills (tints of the Okabe-Ito palette) that keep black text legible.
@@ -130,7 +141,8 @@ class Edge:
 DATA_FIELDS = {"group": ("tables", False), "term": ("tables", False)}
 GROUP_FIELDS = {
     "name": ("text", True),
-    "subjects": ("texts", True),
+    "subjects": ("texts", False),
+    "courses": ("texts", False),
     "color": ("text", False),
 }
 TERM_FIELDS = {"name": ("text", True), "course": ("tables", False)}
@@ -194,21 +206,23 @@ def validate_data(data: dict) -> None:
 
 
 def load_groups(data: dict) -> tuple[Group, ...]:
-    """Parse subject groups, assigning palette colours in order."""
+    """Parse groups, assigning palette colours in order."""
     raw_groups = data.get("group", [])
     if len(raw_groups) > len(PALETTE):
         raise DataError(f"at most {len(PALETTE)} groups are supported")
     seen: dict[str, str] = {}
     groups = []
     for raw_group, color in zip(raw_groups, PALETTE):
-        for subject in raw_group["subjects"]:
-            if subject in seen:
-                raise DataError(
-                    f"subject {subject} is in both {seen[subject]} and {raw_group['name']}"
-                )
-            seen[subject] = raw_group["name"]
-        color = raw_group.get("color", color)
-        groups.append(Group(raw_group["name"], tuple(raw_group["subjects"]), color))
+        name = raw_group["name"]
+        subjects = tuple(raw_group.get("subjects", []))
+        courses = tuple(raw_group.get("courses", []))
+        if not subjects and not courses:
+            raise DataError(f"{name}: list subjects or courses")
+        for member in subjects + courses:
+            if member in seen:
+                raise DataError(f"{member} is in both {seen[member]} and {name}")
+            seen[member] = name
+        groups.append(Group(name, subjects, courses, raw_group.get("color", color)))
     return tuple(groups)
 
 
@@ -346,26 +360,26 @@ CROSS_GROUP_COLOR = "gray55"
 def _render_legend(groups: tuple[Group, ...]) -> str:
     """Render the legend as an HTML-like graph label below the chart.
 
-    The sample box spans every row and the subjects wrap across them, so every
+    The sample box spans every row and the groups wrap across them, so every
     part is a similar height and none is stretched.
     """
     arrows = [
         "&#9472;&#9472;&#9472;&#9472;&#9472;&#9654; prerequisite",
         "&#8211; &#8211; &#8211;&#9654; corequisite",
     ]
-    # A single subject needs no key, and no arrow crosses subjects.
-    show_subjects = len(groups) > 1
-    if show_subjects:
+    # A single group needs no key, and no arrow crosses groups.
+    show_groups = len(groups) > 1
+    if show_groups:
         arrows.append(
             f'<FONT COLOR="{CROSS_GROUP_COLOR}">&#9472;&#9472;&#9472;&#9472;&#9472;&#9654;</FONT>'
-            " from another subject"
+            " from another colour"
         )
     span = len(arrows)
     sample = _box_table(("Code", "Instructor", "Credits"), "Title", "white")
     spacer = f'<TD ROWSPAN="{span}" WIDTH="24"></TD>'
     rows = [[f'<TD ALIGN="LEFT">{arrow}</TD>'] for arrow in arrows]
     rows[0][:0] = [f'<TD ROWSPAN="{span}">{sample}</TD>', spacer]
-    if show_subjects:
+    if show_groups:
         rows[0].append(spacer)
         per_row = -(-len(groups) // span)
         for index, group in enumerate(groups):
@@ -421,7 +435,7 @@ def _render_course_nodes(chart: Chart) -> str:
 
 
 def _render_edges(chart: Chart, edges: list[Edge]) -> str:
-    """Render requisites; those from another subject group are drawn grey."""
+    """Render requisites; those from another group are drawn grey."""
     group_names = {
         course.node_id: chart.group_of(course).name if chart.groups else ""
         for term in chart.terms
