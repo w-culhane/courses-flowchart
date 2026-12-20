@@ -376,9 +376,6 @@ def format_course_label(course: Course, color: str) -> str:
     return f"<{_box_table(header, course.title, color)}>"
 
 
-CROSS_GROUP_COLOR = "gray55"
-
-
 def _render_legend(groups: tuple[Group, ...]) -> str:
     """Render the legend as an HTML-like graph label below the chart.
 
@@ -389,13 +386,8 @@ def _render_legend(groups: tuple[Group, ...]) -> str:
         "&#9472;&#9472;&#9472;&#9472;&#9472;&#9654; prerequisite",
         "&#8211; &#8211; &#8211;&#9654; corequisite",
     ]
-    # A single group needs no key, and no arrow crosses groups.
+    # A single group needs no key.
     show_groups = len(groups) > 1
-    if show_groups:
-        arrows.append(
-            f'<FONT COLOR="{CROSS_GROUP_COLOR}">&#9472;&#9472;&#9472;&#9472;&#9472;&#9654;</FONT>'
-            " from another colour"
-        )
     span = len(arrows)
     sample = _box_table(("Code", "Instructor", "Credits"), "Title", "white")
     spacer = f'<TD ROWSPAN="{span}" WIDTH="24"></TD>'
@@ -456,21 +448,10 @@ def _render_course_nodes(chart: Chart) -> str:
     return "\n\n".join(term_blocks)
 
 
-def _render_edges(chart: Chart, edges: list[Edge]) -> str:
-    """Render requisites; those from another group are drawn grey."""
-    group_names = {
-        course.node_id: chart.group_of(course).name if chart.groups else ""
-        for term in chart.terms
-        for course in term.courses
-    }
+def _render_edges(edges: list[Edge]) -> str:
     lines = ["    // Prerequisites (solid) and corequisites (dashed)"]
     for edge in edges:
-        attrs = []
-        if edge.is_coreq:
-            attrs.append("style=dashed")
-        if group_names[edge.source_id] != group_names[edge.target_id]:
-            attrs.append(f"color={CROSS_GROUP_COLOR}")
-        style = f" [{','.join(attrs)}]" if attrs else ""
+        style = " [style=dashed]" if edge.is_coreq else ""
         lines.append(
             f"    {dot_quote(edge.source_id)} -> {dot_quote(edge.target_id)}{style};"
         )
@@ -486,7 +467,7 @@ def render_dot(graph_name: str, chart: Chart, edges: list[Edge]) -> str:
         _render_term_timeline(terms),
         _render_rank_groups(terms),
         _render_course_nodes(chart),
-        _render_edges(chart, edges),
+        _render_edges(edges),
     ]
     body = "\n\n".join(section for section in sections if section)
     return f"digraph {dot_quote(graph_name)} {{\n{body}\n}}\n"
