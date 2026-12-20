@@ -1,8 +1,24 @@
 # Course data for flowchart.py; see its docstring for the format.
 
+# Specialty areas from the ECE course detail spreadsheet (Fall 2025);
+# ECE 592 is special topics, placed by its topic.
+
 [[group]]
-name = "Electrical and computer engineering"
-subjects = ["ECE"]
+name = "Computer architecture"
+courses = ["ECE 506", "ECE 560", "ECE 563", "ECE 592", "ECE 721"]
+
+[[group]]
+name = "VLSI systems"
+courses = ["ECE 546", "ECE 564", "ECE 720", "ECE 745", "ECE 748"]
+
+[[group]]
+name = "Networking"
+courses = ["ECE 570"]
+
+[[group]]
+name = "Other"
+courses = ["ECE 600"]
+color = "white"
 
 [[term]]
 name = "Fall 2025"
