@@ -1,1 +1,3 @@
-![Courses flowchart](https://wculhane.com/doc/courses.svg)
+![Undergraduate courses flowchart](https://wculhane.com/doc/courses_undergrad.svg)
+
+![Graduate courses flowchart](https://wculhane.com/doc/courses_grad.svg)
