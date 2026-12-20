@@ -338,12 +338,34 @@ def dot_quote(text: str) -> str:
     return f'"{escaped}"'
 
 
+# The charts use a monospaced font (Iosevka, set in the Makefile) whose
+# glyphs are half an em wide: 7 points at Graphviz's default 14-point size.
+CHAR_WIDTH = 7.0
+CELL_PADDING = 4
+
+
+def _text_cell_width(text: str) -> float:
+    return CHAR_WIDTH * len(text) + 2 * CELL_PADDING + 1
+
+
 def _box_table(header: tuple[str, str, str], title: str, color: str) -> str:
-    header_cells = "".join(f"<TD>{html.escape(value)}</TD>" for value in header)
+    """Render a course box: code, instructor and credits over the title.
+
+    Graphviz spreads a wide title's extra width over every header cell, which
+    leaves the code and credits cells padded out. Instead, the instructor cell
+    is given that extra width so the other two fit their text.
+    """
+    code, instructor, credits = header
+    extra = _text_cell_width(title) - sum(_text_cell_width(cell) for cell in header)
+    width = (
+        f' WIDTH="{round(_text_cell_width(instructor) + extra)}"' if extra > 0 else ""
+    )
     return (
-        '<TABLE BORDER="3" CELLBORDER="2" CELLSPACING="0" CELLPADDING="4"'
-        f' BGCOLOR="{color}">'
-        f"<TR>{header_cells}</TR>"
+        '<TABLE BORDER="2" CELLBORDER="0" COLUMNS="*" ROWS="*" CELLSPACING="0"'
+        f' CELLPADDING="{CELL_PADDING}" BGCOLOR="{color}">'
+        f"<TR><TD>{html.escape(code)}</TD>"
+        f"<TD{width}>{html.escape(instructor)}</TD>"
+        f"<TD>{html.escape(credits)}</TD></TR>"
         f'<TR><TD COLSPAN="3">{html.escape(title)}</TD></TR>'
         "</TABLE>"
     )
