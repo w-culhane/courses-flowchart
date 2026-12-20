@@ -95,6 +95,9 @@ class Chart:
     groups: tuple[Group, ...]
     terms: tuple[Term, ...]
 
+    def color_of(self, course: Course) -> str:
+        return self.group_of(course).color if self.groups else "white"
+
     def group_of(self, course: Course) -> Group:
         subject = course.code.split()[0]
         for group in self.groups:
@@ -337,23 +340,34 @@ def format_course_label(course: Course, color: str) -> str:
     return f"<{_box_table(header, course.title, color)}>"
 
 
-def _render_legend(groups: tuple[Group, ...]) -> str:
-    """Render the legend as a two-row HTML-like graph label below the chart.
+CROSS_GROUP_COLOR = "gray55"
 
-    The sample box spans both rows and the subjects wrap across them, so every
-    part is about two lines tall and none is stretched.
+
+def _render_legend(groups: tuple[Group, ...]) -> str:
+    """Render the legend as an HTML-like graph label below the chart.
+
+    The sample box spans every row and the subjects wrap across them, so every
+    part is a similar height and none is stretched.
     """
-    sample = _box_table(("Code", "Instructor", "Credits"), "Title", "white")
-    spacer = '<TD ROWSPAN="2" WIDTH="24"></TD>'
-    rows = [
-        [f'<TD ROWSPAN="2">{sample}</TD>', spacer,
-         '<TD ALIGN="LEFT">&#9472;&#9472;&#9472;&#9472;&#9472;&#9654; prerequisite</TD>'],
-        ['<TD ALIGN="LEFT">&#8211; &#8211; &#8211;&#9654; corequisite</TD>'],
+    arrows = [
+        "&#9472;&#9472;&#9472;&#9472;&#9472;&#9654; prerequisite",
+        "&#8211; &#8211; &#8211;&#9654; corequisite",
     ]
-    # A single subject needs no key.
-    if len(groups) > 1:
+    # A single subject needs no key, and no arrow crosses subjects.
+    show_subjects = len(groups) > 1
+    if show_subjects:
+        arrows.append(
+            f'<FONT COLOR="{CROSS_GROUP_COLOR}">&#9472;&#9472;&#9472;&#9472;&#9472;&#9654;</FONT>'
+            " from another subject"
+        )
+    span = len(arrows)
+    sample = _box_table(("Code", "Instructor", "Credits"), "Title", "white")
+    spacer = f'<TD ROWSPAN="{span}" WIDTH="24"></TD>'
+    rows = [[f'<TD ALIGN="LEFT">{arrow}</TD>'] for arrow in arrows]
+    rows[0][:0] = [f'<TD ROWSPAN="{span}">{sample}</TD>', spacer]
+    if show_subjects:
         rows[0].append(spacer)
-        per_row = (len(groups) + 1) // 2
+        per_row = -(-len(groups) // span)
         for index, group in enumerate(groups):
             rows[index // per_row].append(
                 f'<TD BORDER="1" BGCOLOR="{group.color}" WIDTH="16" HEIGHT="16"></TD>'
@@ -394,17 +408,33 @@ def _render_course_nodes(chart: Chart) -> str:
     for term in chart.terms:
         lines = [f"    // {term.name}"]
         for course in term.courses:
-            color = chart.group_of(course).color if chart.groups else "white"
-            label = format_course_label(course, color)
-            lines.append(f"    {dot_quote(course.node_id)} [label={label}];")
+            label = format_course_label(course, chart.color_of(course))
+            # Nodes sharing a group are kept in straight chains where possible.
+            group = (
+                f"group={dot_quote(chart.group_of(course).name)}, "
+                if chart.groups
+                else ""
+            )
+            lines.append(f"    {dot_quote(course.node_id)} [{group}label={label}];")
         term_blocks.append("\n".join(lines))
     return "\n\n".join(term_blocks)
 
 
-def _render_edges(edges: list[Edge]) -> str:
+def _render_edges(chart: Chart, edges: list[Edge]) -> str:
+    """Render requisites; those from another subject group are drawn grey."""
+    group_names = {
+        course.node_id: chart.group_of(course).name if chart.groups else ""
+        for term in chart.terms
+        for course in term.courses
+    }
     lines = ["    // Prerequisites (solid) and corequisites (dashed)"]
     for edge in edges:
-        style = " [style=dashed]" if edge.is_coreq else ""
+        attrs = []
+        if edge.is_coreq:
+            attrs.append("style=dashed")
+        if group_names[edge.source_id] != group_names[edge.target_id]:
+            attrs.append(f"color={CROSS_GROUP_COLOR}")
+        style = f" [{','.join(attrs)}]" if attrs else ""
         lines.append(
             f"    {dot_quote(edge.source_id)} -> {dot_quote(edge.target_id)}{style};"
         )
@@ -415,12 +445,12 @@ def render_dot(graph_name: str, chart: Chart, edges: list[Edge]) -> str:
     """Render the validated course graph in Graphviz DOT format."""
     terms = list(chart.terms)
     sections = [
-        "    ranksep=.75; rankdir=LR; concentrate=true; splines=ortho;",
+        "    ranksep=.75; rankdir=LR; splines=spline;",
         _render_legend(chart.groups),
         _render_term_timeline(terms),
         _render_rank_groups(terms),
         _render_course_nodes(chart),
-        _render_edges(edges),
+        _render_edges(chart, edges),
     ]
     body = "\n\n".join(section for section in sections if section)
     return f"digraph {dot_quote(graph_name)} {{\n{body}\n}}\n"
