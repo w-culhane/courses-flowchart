@@ -23,132 +23,245 @@ earlier term, unless listed in exceptions. Coreqs are drawn dashed and may
 come from the same or an earlier term. Term credit totals are computed.
 """
 
+from collections import Counter
+from dataclasses import dataclass
 import html
+from pathlib import Path
 import sys
 import tomllib
-from pathlib import Path
 
 
 class DataError(Exception):
-    pass
+    """Raised when course data has invalid or inconsistent requisites."""
 
 
-def quote(s):
-    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+@dataclass(frozen=True)
+class Instructor:
+    given: str
+    family: str
+
+    @property
+    def short_name(self) -> str:
+        return f"{self.given[0]}. {self.family}"
 
 
-def instructors(c):
-    names = [f"{i['given'][0]}. {i['family']}" for i in c.get("instructors", [])]
-    return "/".join(names) or "N/A"
+@dataclass(frozen=True)
+class Course:
+    code: str
+    title: str
+    credits: int
+    instructors: tuple[Instructor, ...]
+    prereqs: tuple[str, ...]
+    coreqs: tuple[str, ...]
+    exceptions: tuple[str, ...]
+    term_index: int
+    node_id: str
+
+    @property
+    def instructor_label(self) -> str:
+        if not self.instructors:
+            return "N/A"
+        return "/".join(instructor.short_name for instructor in self.instructors)
 
 
-def course_label(c):
-    cells = [c["code"], instructors(c), str(c["credits"])]
-    cells = "".join(f"<TD>{html.escape(x)}</TD>" for x in cells)
-    title = html.escape(c["title"])
+@dataclass(frozen=True)
+class Term:
+    name: str
+    courses: tuple[Course, ...]
+
+    @property
+    def total_credits(self) -> int:
+        return sum(course.credits for course in self.courses)
+
+
+@dataclass(frozen=True)
+class Edge:
+    source_id: str
+    target_id: str
+    is_coreq: bool = False
+
+
+def load_terms(path: Path) -> list[Term]:
+    """Parse TOML course data into typed terms and courses with unique node IDs."""
+    with path.open("rb") as file:
+        data = tomllib.load(file)
+
+    raw_terms = data.get("term", [])
+    code_counts = Counter(
+        raw_course["code"]
+        for raw_term in raw_terms
+        for raw_course in raw_term.get("course", [])
+    )
+
+    occurrences: Counter[str] = Counter()
+    terms: list[Term] = []
+
+    for term_index, raw_term in enumerate(raw_terms):
+        courses: list[Course] = []
+        for raw_course in raw_term.get("course", []):
+            code = raw_course["code"]
+            occurrences[code] += 1
+            # Suffix node IDs when the same course code appears more than once.
+            node_id = code if code_counts[code] == 1 else f"{code}-{occurrences[code]}"
+
+            instructors = tuple(
+                Instructor(given=entry["given"], family=entry["family"])
+                for entry in raw_course.get("instructors", [])
+            )
+            courses.append(
+                Course(
+                    code=code,
+                    title=raw_course["title"],
+                    credits=raw_course["credits"],
+                    instructors=instructors,
+                    prereqs=tuple(raw_course.get("prereqs", [])),
+                    coreqs=tuple(raw_course.get("coreqs", [])),
+                    exceptions=tuple(raw_course.get("exceptions", [])),
+                    term_index=term_index,
+                    node_id=node_id,
+                )
+            )
+        terms.append(Term(name=raw_term["name"], courses=tuple(courses)))
+
+    return terms
+
+
+def _lookup_requisite(
+    course: Course,
+    target_code: str,
+    kind: str,
+    courses_by_code: dict[str, list[Course]],
+) -> Course:
+    matches = courses_by_code.get(target_code, [])
+    if not matches:
+        raise DataError(f"{course.code}: unknown {kind} {target_code}")
+    if len(matches) > 1:
+        raise DataError(f"{course.code}: {kind} {target_code} is ambiguous")
+    return matches[0]
+
+
+def resolve_edges(terms: list[Term]) -> list[Edge]:
+    """Validate course requisites and resolve them into graph edges."""
+    courses_by_code: dict[str, list[Course]] = {}
+    for term in terms:
+        for course in term.courses:
+            courses_by_code.setdefault(course.code, []).append(course)
+
+    edges: list[Edge] = []
+    for term in terms:
+        for course in term.courses:
+            for code in course.exceptions:
+                if code not in course.prereqs:
+                    raise DataError(f"{course.code}: exception {code} is not a prereq")
+
+            for code in course.prereqs:
+                prereq = _lookup_requisite(course, code, "prereq", courses_by_code)
+                if (
+                    prereq.term_index >= course.term_index
+                    and code not in course.exceptions
+                ):
+                    raise DataError(
+                        f"{course.code}: prereq {code} is not from an earlier term"
+                    )
+                edges.append(Edge(prereq.node_id, course.node_id, is_coreq=False))
+
+            for code in course.coreqs:
+                coreq = _lookup_requisite(course, code, "coreq", courses_by_code)
+                if coreq.term_index > course.term_index:
+                    raise DataError(f"{course.code}: coreq {code} is from a later term")
+                edges.append(Edge(coreq.node_id, course.node_id, is_coreq=True))
+
+    return edges
+
+
+def dot_quote(text: str) -> str:
+    escaped = text.replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{escaped}"'
+
+
+def format_course_label(course: Course) -> str:
+    header_values = (course.code, course.instructor_label, str(course.credits))
+    header_cells = "".join(f"<TD>{html.escape(value)}</TD>" for value in header_values)
+    escaped_title = html.escape(course.title)
     return (
         '<<TABLE BORDER="3" CELLBORDER="2" CELLSPACING="0" CELLPADDING="4">'
-        f'<TR>{cells}</TR><TR><TD COLSPAN="3">{title}</TD></TR></TABLE>>'
+        f"<TR>{header_cells}</TR>"
+        f'<TR><TD COLSPAN="3">{escaped_title}</TD></TR>'
+        "</TABLE>>"
     )
 
 
-def load(path):
-    with open(path, "rb") as f:
-        data = tomllib.load(f)
-
-    terms = data.get("term", [])
-    by_code = {}
-    for index, term in enumerate(terms):
-        term["courses"] = term.pop("course", [])
-        for c in term["courses"]:
-            c["term"] = index
-            c.setdefault("prereqs", [])
-            c.setdefault("coreqs", [])
-            c.setdefault("exceptions", [])
-            by_code.setdefault(c["code"], []).append(c)
-
-    # Node IDs are course codes, suffixed when a course appears more than once.
-    for code, cs in by_code.items():
-        for n, c in enumerate(cs, 1):
-            c["id"] = code if len(cs) == 1 else f"{code}-{n}"
-
-    def resolve(c, code, kind):
-        cs = by_code.get(code)
-        if not cs:
-            raise DataError(f"{c['code']}: unknown {kind} {code}")
-        if len(cs) > 1:
-            raise DataError(f"{c['code']}: {kind} {code} is ambiguous")
-        return cs[0]
-
+def _render_term_timeline(terms: list[Term]) -> str:
+    chain = " -> ".join(dot_quote(term.name) for term in terms)
+    lines = [
+        "    {node [shape=plaintext,fontsize=16];",
+        f"        {chain};",
+        "    }",
+    ]
     for term in terms:
-        for c in term["courses"]:
-            for code in c["exceptions"]:
-                if code not in c["prereqs"]:
-                    raise DataError(f"{c['code']}: exception {code} is not a prereq")
-            for code in c["prereqs"]:
-                p = resolve(c, code, "prereq")
-                if p["term"] >= c["term"] and code not in c["exceptions"]:
-                    raise DataError(
-                        f"{c['code']}: prereq {code} is not from an earlier term"
-                    )
-            for code in c["coreqs"]:
-                p = resolve(c, code, "coreq")
-                if p["term"] > c["term"]:
-                    raise DataError(f"{c['code']}: coreq {code} is from a later term")
-
-    return terms, by_code
+        lines.append(
+            f'    {dot_quote(term.name)} [label="\\N\\n{term.total_credits} credits"];'
+        )
+    return "\n".join(lines)
 
 
-def generate(name, terms, by_code):
-    out = [f"digraph {quote(name)} {{"]
-    out.append("    ranksep=.75; rankdir=LR; concentrate=true; splines=ortho;")
-    out.append("")
-
-    out.append("    {node [shape=plaintext,fontsize=16];")
-    out.append("        " + " -> ".join(quote(t["name"]) for t in terms) + ";")
-    out.append("    }")
-    for t in terms:
-        credits = sum(c["credits"] for c in t["courses"])
-        out.append(f'    {quote(t["name"])} [label="\\N\\n{credits} credits"];')
-    out.append("")
-
-    out.append("    {node [shape=none,margin=0];")
-    for t in terms:
-        ids = "".join(f" {quote(c['id'])};" for c in t["courses"])
-        out.append(f"        {{rank=same; {quote(t['name'])};{ids}}}")
-    out.append("    }")
-    out.append("")
-
-    for t in terms:
-        out.append(f"    // {t['name']}")
-        for c in t["courses"]:
-            out.append(f"    {quote(c['id'])} [label={course_label(c)}];")
-        out.append("")
-
-    out.append("    // Prerequisites (solid) and corequisites (dashed)")
-    for t in terms:
-        for c in t["courses"]:
-            for code in c["prereqs"]:
-                out.append(f"    {quote(by_code[code][0]['id'])} -> {quote(c['id'])};")
-            for code in c["coreqs"]:
-                out.append(
-                    f"    {quote(by_code[code][0]['id'])} -> {quote(c['id'])}"
-                    " [style=dashed];"
-                )
-    out.append("}")
-    return "\n".join(out) + "\n"
+def _render_rank_groups(terms: list[Term]) -> str:
+    lines = ["    {node [shape=none,margin=0];"]
+    for term in terms:
+        rank_nodes = [term.name, *(course.node_id for course in term.courses)]
+        members = " ".join(f"{dot_quote(node_id)};" for node_id in rank_nodes)
+        lines.append(f"        {{rank=same; {members}}}")
+    lines.append("    }")
+    return "\n".join(lines)
 
 
-def main():
+def _render_course_nodes(terms: list[Term]) -> str:
+    term_blocks: list[str] = []
+    for term in terms:
+        lines = [f"    // {term.name}"]
+        for course in term.courses:
+            label = format_course_label(course)
+            lines.append(f"    {dot_quote(course.node_id)} [label={label}];")
+        term_blocks.append("\n".join(lines))
+    return "\n\n".join(term_blocks)
+
+
+def _render_edges(edges: list[Edge]) -> str:
+    lines = ["    // Prerequisites (solid) and corequisites (dashed)"]
+    for edge in edges:
+        style = " [style=dashed]" if edge.is_coreq else ""
+        lines.append(
+            f"    {dot_quote(edge.source_id)} -> {dot_quote(edge.target_id)}{style};"
+        )
+    return "\n".join(lines)
+
+
+def render_dot(graph_name: str, terms: list[Term], edges: list[Edge]) -> str:
+    """Render the validated course graph in Graphviz DOT format."""
+    sections = [
+        "    ranksep=.75; rankdir=LR; concentrate=true; splines=ortho;",
+        _render_term_timeline(terms),
+        _render_rank_groups(terms),
+        _render_course_nodes(terms),
+        _render_edges(edges),
+    ]
+    body = "\n\n".join(section for section in sections if section)
+    return f"digraph {dot_quote(graph_name)} {{\n{body}\n}}\n"
+
+
+def main() -> None:
     if len(sys.argv) != 2:
-        sys.exit(__doc__.strip())
+        sys.exit((__doc__ or "").strip())
+
     path = Path(sys.argv[1])
     try:
-        terms, by_code = load(path)
-    except DataError as e:
-        sys.exit(f"{path}: {e}")
-    name = path.stem.removeprefix("courses_")
-    sys.stdout.write(generate(name, terms, by_code))
+        terms = load_terms(path)
+        edges = resolve_edges(terms)
+    except DataError as error:
+        sys.exit(f"{path}: {error}")
+
+    graph_name = path.stem.removeprefix("courses_")
+    sys.stdout.write(render_dot(graph_name, terms, edges))
 
 
 if __name__ == "__main__":
