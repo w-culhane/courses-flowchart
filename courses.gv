@@ -7,7 +7,7 @@ digraph current {
 	-> "Fall 2021" -> "Spring 2022" -> "Summer 2022"
 	-> "Fall 2022" -> "Spring 2023"
 	-> "Fall 2023" -> "Spring 2024"
-	-> "Fall 2025" -> "Spring 2026";
+	-> "Fall 2025" -> "Spring 2026" -> "Fall 2026";
     }
 
     "Fall 2019"      [label="\N\n15 credits"]
@@ -24,7 +24,8 @@ digraph current {
     "Fall 2023"      [label="\N\n15 credits"]
     "Spring 2024"    [label="\N\n17 credits"]
     "Fall 2025"      [label="\N\n10 credits"]
-    "Spring 2026"      [label="\N\n12 credits"]
+    "Spring 2026"    [label="\N\n12 credits"]
+    "Fall 2026"      [label="\N\n12 credits"]
 
     {node [shape=none,margin=0];
 	{ rank = same; "Fall 2019"; "SPNS 102D"; "M 181Q"; "HONR 201US"; "CHMY 151"; }
@@ -42,6 +43,7 @@ digraph current {
 	{ rank = same; "Spring 2024"; "HONR 406"; "EELE 489R"; "EELE 487"; "EELE 484"; "EELE 465"; "ECHM 407"; }
 	{ rank = same; "Fall 2025"; "ECE 560"; "ECE 563"; "ECE 564"; "ECE 600"; }
 	{ rank = same; "Spring 2026"; "ECE 506"; "ECE 546"; "ECE 721"; "ECE 745"; }
+	{ rank = same; "Fall 2026"; "ECE 570"; "ECE 592"; "ECE 720"; "ECE 748"; }
     }
 
     // Course labels
@@ -796,6 +798,48 @@ digraph current {
 		<TR><TD COLSPAN="3">ASIC Verification</TD></TR>
 		</TABLE>>];
 
+    // Fall 2026
+
+    "ECE 570" [label=<
+		<TABLE BORDER="3" CELLBORDER="2" CELLSPACING="0" CELLPADDING="4">
+		<TR>
+		<TD>\N</TD>
+		<TD>W. Wang</TD>
+		<TD>3</TD>
+		</TR>
+		<TR><TD COLSPAN="3">Computer Networks</TD></TR>
+		</TABLE>>];
+
+    "ECE 592" [label=<
+		<TABLE BORDER="3" CELLBORDER="2" CELLSPACING="0" CELLPADDING="4">
+		<TR>
+		<TD>\N</TD>
+		<TD>S. Mirbagher Ajorpaz</TD>
+		<TD>3</TD>
+		</TR>
+		<TR><TD COLSPAN="3">Microarchitecture Security and Reverse Engineering</TD></TR>
+		</TABLE>>];
+
+    "ECE 720" [label=<
+		<TABLE BORDER="3" CELLBORDER="2" CELLSPACING="0" CELLPADDING="4">
+		<TR>
+		<TD>\N</TD>
+		<TD>W. Davis</TD>
+		<TD>3</TD>
+		</TR>
+		<TR><TD COLSPAN="3">Electronic System Level and Physical Design</TD></TR>
+		</TABLE>>];
+
+    "ECE 748" [label=<
+		<TABLE BORDER="3" CELLBORDER="2" CELLSPACING="0" CELLPADDING="4">
+		<TR>
+		<TD>\N</TD>
+		<TD>B. Oden</TD>
+		<TD>3</TD>
+		</TR>
+		<TR><TD COLSPAN="3">Advanced Verification with UVM</TD></TR>
+		</TABLE>>];
+
     // Course pre- & co- requisites
 
     // Spring 2020
@@ -884,4 +928,8 @@ digraph current {
     // Spring 2026
     "ECE 563" -> "ECE 721";
     "ECE 564" -> "ECE 745";
+
+    // Fall 2026
+    "ECE 564" -> "ECE 720";
+    "ECE 745" -> "ECE 748";
 }
