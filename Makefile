@@ -1,8 +1,7 @@
 .PHONY: all clean pdf svg
 
 FONT := Iosevka Curly Slab
-INKARGS := --batch-process --export-area-page
-DOTARGS := -Tsvg:cairo -Gpad=0.5 -Nfontname="$(FONT)" -Efontname="$(FONT)"
+DOTARGS := -Gpad=0.5 -Nfontname="$(FONT)" -Efontname="$(FONT)"
 
 SOURCES := $(wildcard courses_*.toml)
 
@@ -18,11 +17,11 @@ pdf: $(PDFS)
 
 svg: $(SVGS)
 
-%.pdf: %.svg
-	inkscape $^ $(INKARGS) -o $@
+%.pdf: %.gv
+	dot $< -Tpdf:cairo $(DOTARGS) -o $@
 
 %.svg: %.gv
-	dot $^ $(DOTARGS) -o $@
+	dot $< -Tsvg:cairo $(DOTARGS) -o $@
 
 %.gv: %.toml flowchart.py
 	python3 flowchart.py $< > $@.tmp

@@ -15,7 +15,6 @@
       tools = pkgs: [
         pkgs.gnumake
         pkgs.graphviz
-        pkgs.inkscape
         pkgs.python3
       ];
 
