@@ -81,40 +81,70 @@ class Edge:
     is_coreq: bool = False
 
 
-DATA_KEYS = {"term"}
-TERM_KEYS = {"name", "course"}
-COURSE_KEYS = {
-    "code",
-    "title",
-    "credits",
-    "instructors",
-    "prereqs",
-    "coreqs",
-    "exceptions",
+# Fields each table may hold: name -> (expected type, required).
+DATA_FIELDS = {"term": ("tables", False)}
+TERM_FIELDS = {"name": ("text", True), "course": ("tables", False)}
+COURSE_FIELDS = {
+    "code": ("text", True),
+    "title": ("text", True),
+    "credits": ("count", True),
+    "instructors": ("tables", False),
+    "prereqs": ("texts", False),
+    "coreqs": ("texts", False),
+    "exceptions": ("texts", False),
 }
-INSTRUCTOR_KEYS = {"given", "family"}
+INSTRUCTOR_FIELDS = {"given": ("text", True), "family": ("text", True)}
+
+TYPE_CHECKS = {
+    "text": (lambda v: isinstance(v, str) and v.strip() != "", "non-empty string"),
+    "count": (
+        lambda v: isinstance(v, int) and not isinstance(v, bool) and v >= 0,
+        "non-negative integer",
+    ),
+    "texts": (
+        lambda v: isinstance(v, list) and all(isinstance(x, str) for x in v),
+        "list of strings",
+    ),
+    "tables": (
+        lambda v: isinstance(v, list) and all(isinstance(x, dict) for x in v),
+        "list of tables",
+    ),
+}
 
 
-def _check_keys(table: dict, allowed: set[str], where: str) -> None:
-    unknown = sorted(set(table) - allowed)
+def _check_table(table: dict, fields: dict, where: str) -> None:
+    unknown = sorted(set(table) - set(fields))
     if unknown:
         raise DataError(f"{where}: unknown key(s) {', '.join(unknown)}")
+    for key, (kind, required) in fields.items():
+        if key not in table:
+            if required:
+                raise DataError(f"{where}: missing {key}")
+            continue
+        is_valid, description = TYPE_CHECKS[kind]
+        if not is_valid(table[key]):
+            raise DataError(f"{where}: {key} must be a {description}")
+
+
+def validate_data(data: dict) -> None:
+    """Check that parsed TOML has only known fields, with the expected types."""
+    _check_table(data, DATA_FIELDS, "top level")
+    for term_index, raw_term in enumerate(data.get("term", []), 1):
+        term_where = str(raw_term.get("name", f"term {term_index}"))
+        _check_table(raw_term, TERM_FIELDS, term_where)
+        for course_index, raw_course in enumerate(raw_term.get("course", []), 1):
+            code = raw_course.get("code", f"course {course_index}")
+            course_where = f"{term_where}, {code}"
+            _check_table(raw_course, COURSE_FIELDS, course_where)
+            for raw_instructor in raw_course.get("instructors", []):
+                _check_table(raw_instructor, INSTRUCTOR_FIELDS, f"{course_where} instructor")
 
 
 def load_terms(path: Path) -> list[Term]:
     """Parse TOML course data into typed terms and courses with unique node IDs."""
     with path.open("rb") as file:
         data = tomllib.load(file)
-
-    _check_keys(data, DATA_KEYS, "top level")
-    for term_index, raw_term in enumerate(data.get("term", []), 1):
-        term_where = str(raw_term.get("name", f"term {term_index}"))
-        _check_keys(raw_term, TERM_KEYS, term_where)
-        for course_index, raw_course in enumerate(raw_term.get("course", []), 1):
-            course_where = f"{term_where}, {raw_course.get('code', f'course {course_index}')}"
-            _check_keys(raw_course, COURSE_KEYS, course_where)
-            for raw_instructor in raw_course.get("instructors", []):
-                _check_keys(raw_instructor, INSTRUCTOR_KEYS, course_where)
+    validate_data(data)
 
     raw_terms = data.get("term", [])
     code_counts = Counter(
@@ -287,7 +317,7 @@ def main() -> None:
     try:
         terms = load_terms(path)
         edges = resolve_edges(terms)
-    except DataError as error:
+    except (DataError, tomllib.TOMLDecodeError) as error:
         sys.exit(f"{path}: {error}")
 
     graph_name = path.stem.removeprefix("courses_")
