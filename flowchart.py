@@ -216,12 +216,16 @@ def resolve_edges(terms: list[Term]) -> list[Edge]:
 
             for code in course.prereqs:
                 prereq = _lookup_requisite(course, code, "prereq", courses_by_code)
-                if (
-                    prereq.term_index >= course.term_index
-                    and code not in course.exceptions
-                ):
+                is_earlier = prereq.term_index < course.term_index
+                is_excepted = code in course.exceptions
+                if not is_earlier and not is_excepted:
                     raise DataError(
                         f"{course.code}: prereq {code} is not from an earlier term"
+                    )
+                if is_earlier and is_excepted:
+                    raise DataError(
+                        f"{course.code}: exception {code} is unneeded;"
+                        " the prereq is from an earlier term"
                     )
                 edges.append(Edge(prereq.node_id, course.node_id, is_coreq=False))
 
