@@ -1,5 +1,9 @@
 # Course data for flowchart.py; see its docstring for the format.
 
+[[group]]
+name = "Electrical and computer engineering"
+subjects = ["ECE"]
+
 [[term]]
 name = "Fall 2025"
 

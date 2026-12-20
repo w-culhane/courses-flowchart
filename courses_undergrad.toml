@@ -1,5 +1,34 @@
 # Course data for flowchart.py; see its docstring for the format.
 
+[[group]]
+name = "Electrical engineering"
+subjects = ["EELE"]
+
+[[group]]
+name = "Chemical engineering"
+subjects = ["ECHM", "EBIO"]
+
+[[group]]
+name = "Computer science"
+subjects = ["CSCI", "CS"]
+
+[[group]]
+name = "Chemistry"
+subjects = ["CHMY"]
+
+[[group]]
+name = "Mathematics and physics"
+subjects = ["M", "PHSX"]
+
+[[group]]
+name = "General engineering"
+subjects = ["EGEN", "EMAT"]
+
+[[group]]
+name = "Honors and electives"
+subjects = ["HONR", "SPNS", "ECNS"]
+color = "white"
+
 [[term]]
 name = "Fall 2019"
 

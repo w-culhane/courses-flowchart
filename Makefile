@@ -1,7 +1,7 @@
 .PHONY: all clean pdf svg
 
 FONT := Iosevka Curly Slab
-DOTARGS := -Gpad=0.5 -Nfontname="$(FONT)" -Efontname="$(FONT)"
+DOTARGS := -Gpad=0.5 -Nfontname="$(FONT)" -Efontname="$(FONT)" -Gfontname="$(FONT)"
 
 SOURCES := $(wildcard courses_*.toml)
 

@@ -17,6 +17,15 @@ Terms are listed in order, each with the courses taken that term:
     coreqs = ["EGEN 310R"]
     exceptions = ["ECHM 328"]
 
+Courses are coloured by subject group, listed in the legend in order:
+
+    [[group]]
+    name = "Chemical engineering"
+    subjects = ["ECHM", "EBIO"]
+
+Every course's subject (the code before the space) must be in one group.
+Groups take palette colours in order unless they set color (any Graphviz
+colour, such as "white" or "#e0e0e0").
 Instructors render as given initial and family name ("R. Anderson"); an
 empty list renders as "N/A". Prereqs are drawn solid and must come from an
 earlier term, unless listed in exceptions. Coreqs are drawn dashed and may
@@ -75,6 +84,39 @@ class Term:
 
 
 @dataclass(frozen=True)
+class Group:
+    name: str
+    subjects: tuple[str, ...]
+    color: str
+
+
+@dataclass(frozen=True)
+class Chart:
+    groups: tuple[Group, ...]
+    terms: tuple[Term, ...]
+
+    def group_of(self, course: Course) -> Group:
+        subject = course.code.split()[0]
+        for group in self.groups:
+            if subject in group.subjects:
+                return group
+        raise DataError(f"{course.code}: subject {subject} is in no group")
+
+
+# Light fills (tints of the Okabe-Ito palette) that keep black text legible.
+PALETTE = (
+    "#b3d5e8",  # blue
+    "#fae2b3",  # orange
+    "#b3e2d5",  # bluish green
+    "#f0d7e5",  # reddish purple
+    "#fbf7c6",  # yellow
+    "#e0e0e0",  # grey
+    "#f3cfb3",  # vermillion
+    "#cce9f8",  # sky blue
+)
+
+
+@dataclass(frozen=True)
 class Edge:
     source_id: str
     target_id: str
@@ -82,7 +124,12 @@ class Edge:
 
 
 # Fields each table may hold: name -> (expected type, required).
-DATA_FIELDS = {"term": ("tables", False)}
+DATA_FIELDS = {"group": ("tables", False), "term": ("tables", False)}
+GROUP_FIELDS = {
+    "name": ("text", True),
+    "subjects": ("texts", True),
+    "color": ("text", False),
+}
 TERM_FIELDS = {"name": ("text", True), "course": ("tables", False)}
 COURSE_FIELDS = {
     "code": ("text", True),
@@ -129,6 +176,9 @@ def _check_table(table: dict, fields: dict, where: str) -> None:
 def validate_data(data: dict) -> None:
     """Check that parsed TOML has only known fields, with the expected types."""
     _check_table(data, DATA_FIELDS, "top level")
+    for group_index, raw_group in enumerate(data.get("group", []), 1):
+        where = str(raw_group.get("name", f"group {group_index}"))
+        _check_table(raw_group, GROUP_FIELDS, where)
     for term_index, raw_term in enumerate(data.get("term", []), 1):
         term_where = str(raw_term.get("name", f"term {term_index}"))
         _check_table(raw_term, TERM_FIELDS, term_where)
@@ -140,11 +190,39 @@ def validate_data(data: dict) -> None:
                 _check_table(raw_instructor, INSTRUCTOR_FIELDS, f"{course_where} instructor")
 
 
-def load_terms(path: Path) -> list[Term]:
-    """Parse TOML course data into typed terms and courses with unique node IDs."""
+def load_groups(data: dict) -> tuple[Group, ...]:
+    """Parse subject groups, assigning palette colours in order."""
+    raw_groups = data.get("group", [])
+    if len(raw_groups) > len(PALETTE):
+        raise DataError(f"at most {len(PALETTE)} groups are supported")
+    seen: dict[str, str] = {}
+    groups = []
+    for raw_group, color in zip(raw_groups, PALETTE):
+        for subject in raw_group["subjects"]:
+            if subject in seen:
+                raise DataError(
+                    f"subject {subject} is in both {seen[subject]} and {raw_group['name']}"
+                )
+            seen[subject] = raw_group["name"]
+        color = raw_group.get("color", color)
+        groups.append(Group(raw_group["name"], tuple(raw_group["subjects"]), color))
+    return tuple(groups)
+
+
+def load_chart(path: Path) -> Chart:
+    """Parse and validate TOML course data."""
     with path.open("rb") as file:
         data = tomllib.load(file)
     validate_data(data)
+    chart = Chart(load_groups(data), tuple(load_terms(data)))
+    for term in chart.terms:
+        for course in term.courses:
+            chart.group_of(course)
+    return chart
+
+
+def load_terms(data: dict) -> list[Term]:
+    """Build typed terms and courses with unique node IDs."""
 
     raw_terms = data.get("term", [])
     code_counts = Counter(
@@ -243,16 +321,48 @@ def dot_quote(text: str) -> str:
     return f'"{escaped}"'
 
 
-def format_course_label(course: Course) -> str:
-    header_values = (course.code, course.instructor_label, str(course.credits))
-    header_cells = "".join(f"<TD>{html.escape(value)}</TD>" for value in header_values)
-    escaped_title = html.escape(course.title)
+def _box_table(header: tuple[str, str, str], title: str, color: str) -> str:
+    header_cells = "".join(f"<TD>{html.escape(value)}</TD>" for value in header)
     return (
-        '<<TABLE BORDER="3" CELLBORDER="2" CELLSPACING="0" CELLPADDING="4">'
+        '<TABLE BORDER="3" CELLBORDER="2" CELLSPACING="0" CELLPADDING="4"'
+        f' BGCOLOR="{color}">'
         f"<TR>{header_cells}</TR>"
-        f'<TR><TD COLSPAN="3">{escaped_title}</TD></TR>'
-        "</TABLE>>"
+        f'<TR><TD COLSPAN="3">{html.escape(title)}</TD></TR>'
+        "</TABLE>"
     )
+
+
+def format_course_label(course: Course, color: str) -> str:
+    header = (course.code, course.instructor_label, str(course.credits))
+    return f"<{_box_table(header, course.title, color)}>"
+
+
+def _render_legend(groups: tuple[Group, ...]) -> str:
+    """Render the legend as a two-row HTML-like graph label below the chart.
+
+    The sample box spans both rows and the subjects wrap across them, so every
+    part is about two lines tall and none is stretched.
+    """
+    sample = _box_table(("Code", "Instructor", "Credits"), "Title", "white")
+    spacer = '<TD ROWSPAN="2" WIDTH="24"></TD>'
+    rows = [
+        [f'<TD ROWSPAN="2">{sample}</TD>', spacer,
+         '<TD ALIGN="LEFT">&#9472;&#9472;&#9472;&#9472;&#9472;&#9654; prerequisite</TD>'],
+        ['<TD ALIGN="LEFT">&#8211; &#8211; &#8211;&#9654; corequisite</TD>'],
+    ]
+    # A single subject needs no key.
+    if len(groups) > 1:
+        rows[0].append(spacer)
+        per_row = (len(groups) + 1) // 2
+        for index, group in enumerate(groups):
+            rows[index // per_row].append(
+                f'<TD BORDER="1" BGCOLOR="{group.color}" WIDTH="16" HEIGHT="16"></TD>'
+                f'<TD ALIGN="LEFT">{html.escape(group.name)}</TD>'
+                '<TD WIDTH="12"></TD>'
+            )
+    body = "".join(f"<TR>{''.join(cells)}</TR>" for cells in rows)
+    table = f'<TABLE BORDER="0" CELLSPACING="4" CELLPADDING="2">{body}</TABLE>'
+    return f"    labelloc=b; labeljust=l; fontsize=14;\n    label=<{table}>;"
 
 
 def _render_term_timeline(terms: list[Term]) -> str:
@@ -279,12 +389,13 @@ def _render_rank_groups(terms: list[Term]) -> str:
     return "\n".join(lines)
 
 
-def _render_course_nodes(terms: list[Term]) -> str:
+def _render_course_nodes(chart: Chart) -> str:
     term_blocks: list[str] = []
-    for term in terms:
+    for term in chart.terms:
         lines = [f"    // {term.name}"]
         for course in term.courses:
-            label = format_course_label(course)
+            color = chart.group_of(course).color if chart.groups else "white"
+            label = format_course_label(course, color)
             lines.append(f"    {dot_quote(course.node_id)} [label={label}];")
         term_blocks.append("\n".join(lines))
     return "\n\n".join(term_blocks)
@@ -300,13 +411,15 @@ def _render_edges(edges: list[Edge]) -> str:
     return "\n".join(lines)
 
 
-def render_dot(graph_name: str, terms: list[Term], edges: list[Edge]) -> str:
+def render_dot(graph_name: str, chart: Chart, edges: list[Edge]) -> str:
     """Render the validated course graph in Graphviz DOT format."""
+    terms = list(chart.terms)
     sections = [
         "    ranksep=.75; rankdir=LR; concentrate=true; splines=ortho;",
+        _render_legend(chart.groups),
         _render_term_timeline(terms),
         _render_rank_groups(terms),
-        _render_course_nodes(terms),
+        _render_course_nodes(chart),
         _render_edges(edges),
     ]
     body = "\n\n".join(section for section in sections if section)
@@ -319,13 +432,13 @@ def main() -> None:
 
     path = Path(sys.argv[1])
     try:
-        terms = load_terms(path)
-        edges = resolve_edges(terms)
+        chart = load_chart(path)
+        edges = resolve_edges(list(chart.terms))
     except (DataError, tomllib.TOMLDecodeError) as error:
         sys.exit(f"{path}: {error}")
 
     graph_name = path.stem.removeprefix("courses_")
-    sys.stdout.write(render_dot(graph_name, terms, edges))
+    sys.stdout.write(render_dot(graph_name, chart, edges))
 
 
 if __name__ == "__main__":
