@@ -43,6 +43,7 @@ from dataclasses import dataclass
 import html
 from pathlib import Path
 import sys
+import textwrap
 import tomllib
 
 
@@ -339,16 +340,49 @@ def dot_quote(text: str) -> str:
 
 
 # The charts use a monospaced font (Iosevka, set in the Makefile) whose
-# glyphs are half an em wide: 7 points at Graphviz's default 14-point size.
-CHAR_WIDTH = 7.0
+# glyphs are half an em wide.
+CODE_FONT_SIZE = 13
+TITLE_FONT_SIZE = 13
+META_FONT_SIZE = 11
 CELL_PADDING = 4
+MAX_TITLE_WIDTH = 28
+
+TEXT_COLOR = "#111111"
+MUTED_TEXT_COLOR = "#444444"
+BORDER_COLOR = "#555555"
+EDGE_COLOR = "#555555"
+TIMELINE_COLOR = "#777777"
 
 
-def _text_cell_width(text: str) -> float:
-    return CHAR_WIDTH * len(text) + 2 * CELL_PADDING + 1
+def _char_width(point_size: float) -> float:
+    return point_size * 0.5
 
 
-def _box_table(header: tuple[str, str, str], title: str, color: str) -> str:
+def _text_cell_width(text: str, point_size: float) -> float:
+    return _char_width(point_size) * len(text) + 2 * CELL_PADDING + 1
+
+
+def _wrap_title(title: str, max_width: int) -> list[str]:
+    """Wrap long course titles into balanced lines."""
+    if len(title) <= max_width:
+        return [title]
+    initial = textwrap.wrap(title, width=max_width, break_long_words=False)
+    target_lines = len(initial)
+    if target_lines <= 1:
+        return initial
+    # Narrow the wrap width as far as possible without adding another line so
+    # multi-line titles look visually balanced rather than ragged.
+    longest_word = max(len(word) for word in title.split())
+    for width in range(max(longest_word, len(title) // target_lines), max_width):
+        wrapped = textwrap.wrap(title, width=width, break_long_words=False)
+        if len(wrapped) <= target_lines:
+            return wrapped
+    return initial
+
+
+def _box_table(
+    header: tuple[str, str, str], title: str, color: str, *, wrap: bool = True
+) -> str:
     """Render a course box: code, instructor and credits over the title.
 
     Graphviz spreads a wide title's extra width over every header cell, which
@@ -356,17 +390,36 @@ def _box_table(header: tuple[str, str, str], title: str, color: str) -> str:
     is given that extra width so the other two fit their text.
     """
     code, instructor, credits = header
-    extra = _text_cell_width(title) - sum(_text_cell_width(cell) for cell in header)
-    width = (
-        f' WIDTH="{round(_text_cell_width(instructor) + extra)}"' if extra > 0 else ""
+    code_w = _text_cell_width(code, CODE_FONT_SIZE)
+    instr_w = _text_cell_width(instructor, META_FONT_SIZE)
+    credits_w = _text_cell_width(credits, META_FONT_SIZE)
+    header_w = code_w + instr_w + credits_w
+
+    # Don't wrap a title that already fits within the header's natural width.
+    header_title_chars = int(
+        (header_w - 2 * CELL_PADDING - 1) / _char_width(TITLE_FONT_SIZE)
     )
+    wrap_limit = max(MAX_TITLE_WIDTH, header_title_chars)
+    title_lines = _wrap_title(title, wrap_limit) if wrap else [title]
+
+    title_w = max(_text_cell_width(line, TITLE_FONT_SIZE) for line in title_lines)
+    extra = title_w - header_w
+    width = f' WIDTH="{round(instr_w + extra)}"' if extra > 0 else ""
+
+    title_html = "<BR/>".join(html.escape(line) for line in title_lines)
     return (
-        '<TABLE BORDER="2" CELLBORDER="0" COLUMNS="*" ROWS="*" CELLSPACING="0"'
-        f' CELLPADDING="{CELL_PADDING}" BGCOLOR="{color}">'
-        f"<TR><TD>{html.escape(code)}</TD>"
-        f"<TD{width}>{html.escape(instructor)}</TD>"
-        f"<TD>{html.escape(credits)}</TD></TR>"
-        f'<TR><TD COLSPAN="3">{html.escape(title)}</TD></TR>'
+        f'<TABLE BORDER="1" COLOR="{BORDER_COLOR}" CELLBORDER="0" COLUMNS="*"'
+        f' ROWS="*" CELLSPACING="0" CELLPADDING="{CELL_PADDING}" BGCOLOR="{color}">'
+        "<TR>"
+        f'<TD><FONT POINT-SIZE="{CODE_FONT_SIZE}" COLOR="{TEXT_COLOR}">'
+        f"<B>{html.escape(code)}</B></FONT></TD>"
+        f'<TD{width}><FONT POINT-SIZE="{META_FONT_SIZE}" COLOR="{MUTED_TEXT_COLOR}">'
+        f"{html.escape(instructor)}</FONT></TD>"
+        f'<TD><FONT POINT-SIZE="{META_FONT_SIZE}" COLOR="{MUTED_TEXT_COLOR}">'
+        f"{html.escape(credits)}</FONT></TD>"
+        "</TR>"
+        f'<TR><TD COLSPAN="3"><FONT POINT-SIZE="{TITLE_FONT_SIZE}" COLOR="{TEXT_COLOR}">'
+        f"{title_html}</FONT></TD></TR>"
         "</TABLE>"
     )
 
@@ -376,6 +429,18 @@ def format_course_label(course: Course, color: str) -> str:
     return f"<{_box_table(header, course.title, color)}>"
 
 
+def _legend_swatch(color: str) -> str:
+    """Render a fixed-size square color swatch that won't stretch with row height."""
+    return (
+        '<TD VALIGN="MIDDLE">'
+        f'<TABLE BORDER="1" COLOR="{BORDER_COLOR}" CELLBORDER="0" CELLSPACING="0"'
+        f' CELLPADDING="0" BGCOLOR="{color}">'
+        '<TR><TD WIDTH="14" HEIGHT="14" FIXEDSIZE="TRUE">'
+        '<FONT POINT-SIZE="1"> </FONT></TD></TR>'
+        "</TABLE></TD>"
+    )
+
+
 def _render_legend(groups: tuple[Group, ...]) -> str:
     """Render the legend as an HTML-like graph label below the chart.
 
@@ -383,50 +448,123 @@ def _render_legend(groups: tuple[Group, ...]) -> str:
     part is a similar height and none is stretched.
     """
     arrows = [
-        "&#9472;&#9472;&#9472;&#9472;&#9472;&#9654; prerequisite",
-        "&#8211; &#8211; &#8211;&#9654; corequisite",
+        (
+            f'<FONT COLOR="{EDGE_COLOR}">&#9472;&#9472;&#9472;&#9472;&#9472;&#9654;</FONT>'
+            f' <FONT COLOR="{TEXT_COLOR}">prerequisite</FONT>'
+        ),
+        (
+            f'<FONT COLOR="{EDGE_COLOR}">&#8211; &#8211; &#8211;&#9654;</FONT>'
+            f' <FONT COLOR="{TEXT_COLOR}">corequisite</FONT>'
+        ),
     ]
     # A single group needs no key.
     show_groups = len(groups) > 1
     span = len(arrows)
-    sample = _box_table(("Code", "Instructor", "Credits"), "Title", "white")
+    sample = _box_table(("Code", "Instructor", "Credits"), "Title", "white", wrap=False)
     spacer = f'<TD ROWSPAN="{span}" WIDTH="24"></TD>'
-    rows = [[f'<TD ALIGN="LEFT">{arrow}</TD>'] for arrow in arrows]
-    rows[0][:0] = [f'<TD ROWSPAN="{span}">{sample}</TD>', spacer]
+    rows = [[f'<TD ALIGN="LEFT" VALIGN="MIDDLE">{arrow}</TD>'] for arrow in arrows]
+    rows[0][:0] = [f'<TD ROWSPAN="{span}" VALIGN="MIDDLE">{sample}</TD>', spacer]
     if show_groups:
         rows[0].append(spacer)
         per_row = -(-len(groups) // span)
         for index, group in enumerate(groups):
             rows[index // per_row].append(
-                f'<TD BORDER="1" BGCOLOR="{group.color}" WIDTH="16" HEIGHT="16"></TD>'
-                f'<TD ALIGN="LEFT">{html.escape(group.name)}</TD>'
+                _legend_swatch(group.color)
+                + f'<TD ALIGN="LEFT" VALIGN="MIDDLE">'
+                f'<FONT COLOR="{TEXT_COLOR}">{html.escape(group.name)}</FONT></TD>'
                 '<TD WIDTH="12"></TD>'
             )
     body = "".join(f"<TR>{''.join(cells)}</TR>" for cells in rows)
-    table = f'<TABLE BORDER="0" CELLSPACING="4" CELLPADDING="2">{body}</TABLE>'
-    return f"    labelloc=b; labeljust=l; fontsize=14;\n    label=<{table}>;"
+    inner = f'<TABLE BORDER="0" CELLSPACING="4" CELLPADDING="2">{body}</TABLE>'
+    # Wrap with a top spacer row so the legend sits cleanly below the timeline.
+    outer = (
+        '<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0">'
+        '<TR><TD HEIGHT="14"><FONT POINT-SIZE="1"> </FONT></TD></TR>'
+        f"<TR><TD>{inner}</TD></TR>"
+        "</TABLE>"
+    )
+    return f"    labelloc=b; labeljust=l; fontsize=13;\n    label=<{outer}>;"
+
+
+def _term_label_id(term: Term, position: str) -> str:
+    return f"{term.name} ({position})"
+
+
+def _term_header_label(term: Term, *, show_credits: bool = True) -> str:
+    if show_credits:
+        rows = [
+            f'<TR><TD><FONT POINT-SIZE="16" COLOR="{TEXT_COLOR}">'
+            f"<B>{html.escape(term.name)}</B></FONT></TD></TR>",
+            f'<TR><TD><FONT POINT-SIZE="12" COLOR="{MUTED_TEXT_COLOR}">'
+            f"{term.total_credits} credits</FONT></TD></TR>",
+        ]
+    else:
+        rows = [
+            f'<TR><TD><FONT POINT-SIZE="14" COLOR="{MUTED_TEXT_COLOR}">'
+            f"<B>{html.escape(term.name)}</B></FONT></TD></TR>"
+        ]
+    return (
+        '<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1">'
+        f"{''.join(rows)}</TABLE>"
+    )
+
+
+def _use_dual_timeline(terms: list[Term]) -> bool:
+    """Repeat term labels at top and bottom when a chart is tall or wide."""
+    return len(terms) >= 6 or any(len(term.courses) >= 5 for term in terms)
 
 
 def _render_term_timeline(terms: list[Term]) -> str:
-    chain = " -> ".join(dot_quote(term.name) for term in terms)
-    lines = [
-        "    {node [shape=plaintext,fontsize=16];",
-        f"        {chain};",
-        "    }",
-    ]
-    for term in terms:
-        lines.append(
-            f'    {dot_quote(term.name)} [label="\\N\\n{term.total_credits} credits"];'
+    if not terms:
+        return ""
+    positions = ("top", "bottom") if _use_dual_timeline(terms) else ("top",)
+    lines: list[str] = []
+    for position in positions:
+        group = dot_quote(f"timeline ({position})")
+        chain = " -> ".join(
+            dot_quote(_term_label_id(term, position)) for term in terms
         )
+        lines.append(f"    {{node [shape=none,margin=0.06,group={group}];")
+        lines.append(
+            f'        edge [color="{TIMELINE_COLOR}", arrowsize=0.7, penwidth=1.2, weight=100];'
+        )
+        lines.append(f"        {chain};")
+        lines.append("    }")
+        for term in terms:
+            label = _term_header_label(term, show_credits=(position == "top"))
+            lines.append(
+                f"    {dot_quote(_term_label_id(term, position))} [label=<{label}>];"
+            )
     return "\n".join(lines)
 
 
 def _render_rank_groups(terms: list[Term]) -> str:
+    if not terms:
+        return ""
+    dual = _use_dual_timeline(terms)
     lines = ["    {node [shape=none,margin=0];"]
     for term in terms:
-        rank_nodes = [term.name, *(course.node_id for course in term.courses)]
+        rank_nodes = [_term_label_id(term, "top"), *(c.node_id for c in term.courses)]
+        if dual:
+            rank_nodes.append(_term_label_id(term, "bottom"))
         members = " ".join(f"{dot_quote(node_id)};" for node_id in rank_nodes)
         lines.append(f"        {{rank=same; {members}}}")
+    lines.append("    }")
+    # Flat edges within a rank place tail above head in rankdir=LR, pinning
+    # term headers cleanly above (and, on larger charts, below) the courses.
+    lines.append("    {edge [style=invis];")
+    for term in terms:
+        top = dot_quote(_term_label_id(term, "top"))
+        bottom = dot_quote(_term_label_id(term, "bottom"))
+        if dual and not term.courses:
+            lines.append(f"        {top} -> {bottom};")
+            continue
+        for course in term.courses:
+            node = dot_quote(course.node_id)
+            if dual:
+                lines.append(f"        {top} -> {node} -> {bottom};")
+            else:
+                lines.append(f"        {top} -> {node};")
     lines.append("    }")
     return "\n".join(lines)
 
@@ -449,7 +587,10 @@ def _render_course_nodes(chart: Chart) -> str:
 
 
 def _render_edges(edges: list[Edge]) -> str:
-    lines = ["    // Prerequisites (solid) and corequisites (dashed)"]
+    lines = [
+        "    // Prerequisites (solid) and corequisites (dashed)",
+        f'    edge [color="{EDGE_COLOR}", penwidth=1.1, arrowsize=0.75];',
+    ]
     for edge in edges:
         style = " [style=dashed]" if edge.is_coreq else ""
         lines.append(
@@ -462,7 +603,8 @@ def render_dot(graph_name: str, chart: Chart, edges: list[Edge]) -> str:
     """Render the validated course graph in Graphviz DOT format."""
     terms = list(chart.terms)
     sections = [
-        "    ranksep=.75; rankdir=LR; splines=spline;",
+        "    ranksep=0.8; nodesep=0.32; rankdir=LR; splines=spline;"
+        " outputorder=edgesfirst; mclimit=10;",
         _render_legend(chart.groups),
         _render_term_timeline(terms),
         _render_rank_groups(terms),
