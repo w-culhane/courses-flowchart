@@ -17,7 +17,7 @@ Terms are listed in order, each with the courses taken that term:
     coreqs = ["EGEN 310R"]
     exceptions = ["ECHM 328"]
 
-Courses are coloured by group, listed in the legend in order:
+Courses are colored by group, listed in the legend in order:
 
     [[group]]
     name = "Chemical engineering"
@@ -30,8 +30,8 @@ Courses are coloured by group, listed in the legend in order:
 A group takes whole subjects (the code before the space), single courses,
 or both; a course listed by code joins that group rather than its
 subject's. Every course must fall in one group.
-Groups take palette colours in order unless they set color (any Graphviz
-colour, such as "white" or "#e0e0e0").
+Groups take palette colors in order unless they set color (any Graphviz
+color, such as "white" or "#e0e0e0").
 Instructors render as given initial and family name ("R. Anderson"); an
 empty list renders as "N/A". Prereqs are drawn solid and must come from an
 earlier term, unless listed in exceptions. Coreqs are drawn dashed and may
@@ -124,7 +124,7 @@ PALETTE = (
     "#b3e2d5",  # bluish green
     "#f0d7e5",  # reddish purple
     "#fbf7c6",  # yellow
-    "#e0e0e0",  # grey
+    "#e0e0e0",  # gray
     "#f3cfb3",  # vermillion
     "#cce9f8",  # sky blue
 )
@@ -206,7 +206,7 @@ def validate_data(data: dict) -> None:
 
 
 def load_groups(data: dict) -> tuple[Group, ...]:
-    """Parse groups, assigning palette colours in order."""
+    """Parse groups, assigning palette colors in order."""
     raw_groups = data.get("group", [])
     if len(raw_groups) > len(PALETTE):
         raise DataError(f"at most {len(PALETTE)} groups are supported")
