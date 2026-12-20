@@ -1,0 +1,86 @@
+# Course data for flowchart.py; see its docstring for the format.
+
+[[term]]
+name = "Fall 2025"
+
+[[term.course]]
+code = "ECE 560"
+title = "Embedded System Architectures"
+instructors = [{ given = "Alexander", family = "Dean" }]
+credits = 3
+
+[[term.course]]
+code = "ECE 563"
+title = "Microprocessor Architecture"
+instructors = [{ given = "Eric", family = "Rotenberg" }]
+credits = 3
+
+[[term.course]]
+code = "ECE 564"
+title = "ASIC and FPGA Design with Verilog"
+instructors = [{ given = "Paul", family = "Franzon" }]
+credits = 3
+
+[[term.course]]
+code = "ECE 600"
+title = "Graduate Orientation"
+instructors = [{ given = "Sara", family = "Concini" }]
+credits = 1
+
+[[term]]
+name = "Spring 2026"
+
+[[term.course]]
+code = "ECE 506"
+title = "Architecture of Parallel Computers"
+instructors = [{ given = "Greg", family = "Byrd" }]
+credits = 3
+
+[[term.course]]
+code = "ECE 546"
+title = "VLSI Systems Design"
+instructors = [{ given = "W. Rhett", family = "Davis" }]
+credits = 3
+
+[[term.course]]
+code = "ECE 721"
+title = "Advanced Microarchitecture"
+instructors = [{ given = "Eric", family = "Rotenberg" }]
+credits = 3
+prereqs = ["ECE 563"]
+
+[[term.course]]
+code = "ECE 745"
+title = "ASIC Verification"
+instructors = [{ given = "Bob", family = "Oden" }]
+credits = 3
+prereqs = ["ECE 564"]
+
+[[term]]
+name = "Fall 2026"
+
+[[term.course]]
+code = "ECE 570"
+title = "Computer Networks"
+instructors = [{ given = "Wenye", family = "Wang" }]
+credits = 3
+
+[[term.course]]
+code = "ECE 592"
+title = "Microarchitecture Security and Reverse Engineering"
+instructors = [{ given = "Samira", family = "Mirbagher Ajorpaz" }]
+credits = 3
+
+[[term.course]]
+code = "ECE 720"
+title = "Electronic System Level and Physical Design"
+instructors = [{ given = "W. Rhett", family = "Davis" }]
+credits = 3
+prereqs = ["ECE 564"]
+
+[[term.course]]
+code = "ECE 748"
+title = "Advanced Verification with UVM"
+instructors = [{ given = "Bob", family = "Oden" }]
+credits = 3
+prereqs = ["ECE 745"]

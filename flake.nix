@@ -16,6 +16,7 @@
         pkgs.gnumake
         pkgs.graphviz
         pkgs.inkscape
+        pkgs.python3
       ];
 
       fontsConf = pkgs: pkgs.makeFontsConf { fontDirectories = [ (font pkgs) ]; };

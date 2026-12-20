@@ -1,0 +1,485 @@
+# Course data for flowchart.py; see its docstring for the format.
+
+[[term]]
+name = "Fall 2019"
+
+[[term.course]]
+code = "CHMY 151"
+title = "Honors Chemistry 1"
+instructors = [{ given = "Robert", family = "Szilagyi" }, { given = "Joan", family = "Broderick" }]
+credits = 4
+
+[[term.course]]
+code = "HONR 201US"
+title = "Texts and Critics 1"
+instructors = [{ given = "M.", family = "Lomakina" }]
+credits = 4
+
+[[term.course]]
+code = "M 181Q"
+title = "Honors Calculus 1"
+instructors = [{ given = "John", family = "Lund" }]
+credits = 4
+
+[[term.course]]
+code = "SPNS 102D"
+title = "Elementary Spanish 2"
+instructors = [{ given = "P.", family = "Gomez" }]
+credits = 3
+
+[[term]]
+name = "Spring 2020"
+
+[[term.course]]
+code = "CHMY 153"
+title = "Honors Chemistry 2"
+instructors = [{ given = "W.", family = "Steel" }]
+credits = 4
+prereqs = ["CHMY 151"]
+
+[[term.course]]
+code = "CS 145RA"
+title = "Web Design"
+instructors = [{ given = "D.", family = "DeFrance" }]
+credits = 3
+
+[[term.course]]
+code = "HONR 202IH"
+title = "Texts and Critics 2"
+instructors = [{ given = "L.", family = "Rus-Ogilvie" }]
+credits = 4
+prereqs = ["HONR 201US"]
+
+[[term.course]]
+code = "M 182Q"
+title = "Honors Calculus 2"
+instructors = [{ given = "Jerry", family = "Markman" }]
+credits = 4
+prereqs = ["M 181Q"]
+
+[[term.course]]
+code = "PHSX 220"
+title = "Physics 1 (with Calculus)"
+instructors = [{ given = "Nick", family = "Childs" }]
+credits = 4
+coreqs = ["M 181Q"]
+
+[[term]]
+name = "Fall 2020"
+
+[[term.course]]
+code = "CHMY 311"
+title = "Fundamental Analytical Chemistry"
+instructors = [{ given = "Jane", family = "Klassen" }]
+credits = 4
+prereqs = ["CHMY 153"]
+
+[[term.course]]
+code = "CHMY 331"
+title = "Honors Organic Chemistry 1"
+instructors = [{ given = "Mary", family = "Cloninger" }]
+credits = 4
+prereqs = ["CHMY 153"]
+
+[[term.course]]
+code = "EELE 261"
+title = "Intro to Logic Circuits"
+instructors = [{ given = "Anja", family = "Kunze" }]
+credits = 4
+
+[[term.course]]
+code = "M 273Q"
+title = "Multivariable Calculus"
+instructors = [{ given = "J.", family = "Antonioli" }]
+credits = 4
+prereqs = ["M 182Q"]
+
+[[term.course]]
+code = "PHSX 222"
+title = "Physics 2 (with Calculus)"
+instructors = [{ given = "Nick", family = "Childs" }]
+credits = 4
+prereqs = ["PHSX 220"]
+coreqs = ["M 182Q"]
+
+[[term]]
+name = "Winter 2020-21"
+
+[[term.course]]
+code = "CSCI 127"
+title = "Joy and Beauty of Data"
+instructors = [{ given = "Reese", family = "Pearsall" }]
+credits = 4
+coreqs = ["M 181Q"]
+
+[[term]]
+name = "Spring 2021"
+
+[[term.course]]
+code = "CHMY 333"
+title = "Honors Organic Chemistry 2"
+instructors = [{ given = "Matthew", family = "Cook" }]
+credits = 4
+prereqs = ["CHMY 331"]
+
+[[term.course]]
+code = "ECHM 201"
+title = "Principles of Chemical Engineering"
+instructors = [{ given = "Connie", family = "Chang" }]
+credits = 4
+prereqs = ["M 181Q"]
+coreqs = ["CHMY 151"]
+
+[[term.course]]
+code = "EELE 367"
+title = "Logic Design"
+instructors = [{ given = "Brock", family = "LaMeres" }]
+credits = 4
+prereqs = ["EELE 261"]
+
+[[term.course]]
+code = "EGEN 102"
+title = "Intro to Engineering Computations"
+instructors = [{ given = "Jeff", family = "Heys" }]
+credits = 3
+coreqs = ["M 181Q"]
+
+[[term.course]]
+code = "M 274"
+title = "Intro to Differential Equations"
+instructors = [{ given = "Kim", family = "Nordby" }]
+credits = 4
+prereqs = ["M 182Q"]
+
+[[term]]
+name = "Summer 2021"
+
+[[term.course]]
+code = "CSCI 112"
+title = "Programming with C"
+instructors = [{ given = "Lucia", family = "Williams" }]
+credits = 3
+prereqs = ["CSCI 127"]
+
+[[term.course]]
+code = "CSCI 132"
+title = "Basic Data Structures and Algorithms"
+instructors = [{ given = "F.", family = "Rehman" }]
+credits = 4
+prereqs = ["CSCI 127", "M 181Q"]
+
+[[term.course]]
+code = "EELE 371"
+title = "Microprocessor HW/SW Systems"
+instructors = [{ given = "Brock", family = "LaMeres" }]
+credits = 4
+prereqs = ["EELE 261"]
+
+[[term.course]]
+code = "EMAT 251"
+title = "Materials Structures and Properties"
+instructors = [{ given = "Joseph", family = "Menicucci" }]
+credits = 3
+prereqs = ["CHMY 151"]
+coreqs = ["M 181Q"]
+
+[[term]]
+name = "Fall 2021"
+
+[[term.course]]
+code = "ECHM 307"
+title = "Thermodynamics 1"
+instructors = [{ given = "Joseph", family = "Menicucci" }]
+credits = 3
+prereqs = ["ECHM 201", "M 273Q"]
+
+[[term.course]]
+code = "ECHM 321"
+title = "Fluid Mechanics Operations"
+instructors = [{ given = "Jennifer", family = "Brown" }]
+credits = 3
+prereqs = ["ECHM 201", "M 273Q"]
+coreqs = ["M 274"]
+
+[[term.course]]
+code = "ECHM 322"
+title = "Heat Transfer Operations"
+instructors = [{ given = "Logan", family = "Schultz" }]
+credits = 3
+prereqs = ["ECHM 201", "EGEN 102"]
+coreqs = ["ECHM 321"]
+
+[[term.course]]
+code = "ECNS 251IS"
+title = "Honors Economics"
+instructors = [{ given = "Gregory", family = "Gilpin" }]
+credits = 4
+
+[[term.course]]
+code = "EELE 101"
+title = "Intro to Electrical Fundamentals"
+instructors = [{ given = "Brock", family = "LaMeres" }]
+credits = 3
+
+[[term.course]]
+code = "EELE 467"
+title = "SoC FPGAs 1: HW/SW Codesign"
+instructors = [{ given = "Ross", family = "Snider" }]
+credits = 4
+prereqs = ["CSCI 112", "EELE 367"]
+
+[[term]]
+name = "Spring 2022"
+
+[[term.course]]
+code = "CHMY 373"
+title = "Physical Chemistry 2"
+instructors = [{ given = "Martin", family = "Mosquera" }]
+credits = 3
+prereqs = ["M 274"]
+
+[[term.course]]
+code = "EBIO 438"
+title = "Bioprocess Engineering"
+instructors = [{ given = "Ross", family = "Carlson" }]
+credits = 3
+prereqs = ["ECHM 201", "M 274"]
+
+[[term.course]]
+code = "ECHM 323"
+title = "Mass Transfer Operations"
+instructors = [{ given = "Stephanie", family = "Wettstein" }]
+credits = 3
+prereqs = ["ECHM 307", "ECHM 322"]
+
+[[term.course]]
+code = "ECHM 490R"
+title = "Undergraduate Research"
+instructors = [{ given = "Connie", family = "Chang" }, { given = "H.", family = "Sanchez" }]
+credits = 1
+
+[[term.course]]
+code = "EELE 201"
+title = "Circuits 1"
+instructors = [{ given = "Jim", family = "Becker" }]
+credits = 4
+prereqs = ["EELE 101", "M 182Q"]
+coreqs = ["PHSX 222"]
+
+[[term.course]]
+code = "EELE 408"
+title = "Photovoltaic Systems"
+instructors = [{ given = "Todd", family = "Kaiser" }]
+credits = 3
+prereqs = ["PHSX 222"]
+
+[[term.course]]
+code = "EELE 468"
+title = "SoC FPGAs 2: Custom Computing"
+instructors = [{ given = "Trevor", family = "Vannoy" }]
+credits = 4
+prereqs = ["EELE 467"]
+
+[[term]]
+name = "Summer 2022"
+
+[[term.course]]
+code = "CSCI 232"
+title = "Data Structures and Algorithms"
+instructors = [{ given = "Bradley", family = "McCoy" }]
+credits = 4
+prereqs = ["CSCI 132"]
+
+[[term.course]]
+code = "EGEN 310R"
+title = "Multidisciplinary Engineering Design"
+instructors = [{ given = "E.", family = "Varnes" }]
+credits = 3
+
+[[term.course]]
+code = "EGEN 350"
+title = "Applied Engineering Data Analysis"
+instructors = [{ given = "Steven", family = "Rutherford" }]
+credits = 2
+prereqs = ["M 182Q"]
+
+[[term]]
+name = "Fall 2022"
+
+[[term.course]]
+code = "CSCI 460"
+title = "Operating Systems"
+instructors = [{ given = "Binhai", family = "Zhu" }]
+credits = 3
+prereqs = ["CSCI 232", "EELE 371"]
+
+[[term.course]]
+code = "ECHM 328"
+title = "Reactor Design"
+instructors = [{ given = "Schamali", family = "Jayaratne" }]
+credits = 3
+prereqs = ["ECHM 201", "M 274"]
+
+[[term.course]]
+code = "ECHM 411R"
+title = "Chemical Engineering Design 1"
+instructors = [{ given = "Ryan", family = "Anderson" }]
+credits = 3
+prereqs = ["ECHM 321", "ECHM 322", "ECHM 323", "ECHM 328"]
+exceptions = ["ECHM 328"]  # taken concurrently by exception
+coreqs = ["EGEN 310R"]
+
+[[term.course]]
+code = "ECHM 442"
+title = "Chemical Engineering Lab 1"
+instructors = [{ given = "Stephanie", family = "Wettstein" }]
+credits = 3
+prereqs = ["ECHM 323", "EGEN 350"]
+
+[[term.course]]
+code = "ECHM 451"
+title = "Process Dynamics and Control"
+instructors = [{ given = "Kate", family = "Morrissey" }]
+credits = 3
+prereqs = ["EBIO 438", "M 274"]
+
+[[term.course]]
+code = "EELE 203"
+title = "Circuits 2"
+instructors = [{ given = "Kevin", family = "Repasky" }]
+credits = 4
+prereqs = ["EELE 201", "M 274"]
+
+[[term]]
+name = "Spring 2023"
+
+[[term.course]]
+code = "ECHM 412R"
+title = "Chemical Engineering Design 2"
+instructors = [{ given = "Ryan", family = "Anderson" }]
+credits = 3
+prereqs = ["ECHM 411R"]
+
+[[term.course]]
+code = "ECHM 424"
+title = "Transport Analysis"
+instructors = [{ given = "Stephanie", family = "McCalla" }]
+credits = 3
+prereqs = ["ECHM 323", "M 273Q", "M 274"]
+
+[[term.course]]
+code = "ECHM 443"
+title = "Chemical Engineering Lab 2"
+instructors = [{ given = "Jennifer", family = "Brown" }]
+credits = 3
+prereqs = ["ECHM 442"]
+
+[[term.course]]
+code = "EELE 308"
+title = "Signals and Systems Analysis"
+instructors = [{ given = "Bradley", family = "Whitaker" }]
+credits = 4
+prereqs = ["EELE 203", "EGEN 350", "M 273Q"]
+
+[[term.course]]
+code = "EELE 317"
+title = "Electronics"
+instructors = [{ given = "Robert", family = "Maher" }]
+credits = 4
+prereqs = ["EELE 203"]
+
+[[term.course]]
+code = "EELE 321"
+title = "Intro to Feedback Controls"
+instructors = [{ given = "Steven", family = "Shaw" }]
+credits = 3
+prereqs = ["EELE 203", "M 274"]
+
+[[term.course]]
+code = "EGEN 488"
+title = "FE Exam (ChE)"
+instructors = []
+credits = 0
+
+[[term]]
+name = "Fall 2023"
+
+[[term.course]]
+code = "CSCI 246"
+title = "Discrete Structures"
+instructors = [{ given = "Lucia", family = "Williams" }]
+credits = 3
+prereqs = ["M 181Q"]
+coreqs = ["CSCI 132"]
+
+[[term.course]]
+code = "CSCI 466"
+title = "Networks"
+instructors = [{ given = "Reese", family = "Pearsall" }]
+credits = 3
+prereqs = ["CSCI 232", "CSCI 112"]
+
+[[term.course]]
+code = "EELE 334"
+title = "Electromagnetic Theory 1"
+instructors = [{ given = "Kevin", family = "Repasky" }]
+credits = 3
+prereqs = ["PHSX 222", "M 273Q"]
+
+[[term.course]]
+code = "EELE 488R"
+title = "Electrical Engineering Design 1"
+instructors = [{ given = "Wataru", family = "Nakagawa" }, { given = "Cory", family = "Mettler" }]
+credits = 2
+prereqs = ["EELE 317", "EGEN 310R"]
+
+[[term.course]]
+code = "HONR 400"
+title = "Death Becomes Us"
+instructors = [{ given = "Tommy", family = "Donovan" }]
+credits = 4
+prereqs = ["HONR 202IH"]
+
+[[term]]
+name = "Spring 2024"
+
+[[term.course]]
+code = "ECHM 407"
+title = "Thermodynamics 2"
+instructors = [{ given = "Ross", family = "Carlson" }]
+credits = 2
+prereqs = ["ECHM 307", "ECHM 323", "ECHM 328"]
+
+[[term.course]]
+code = "EELE 465"
+title = "Microcontroller Applications"
+instructors = [{ given = "Cory", family = "Mettler" }]
+credits = 4
+prereqs = ["EELE 371"]
+
+[[term.course]]
+code = "EELE 484"
+title = "Laser Engineering"
+instructors = [{ given = "Kevin", family = "Repasky" }]
+credits = 3
+prereqs = ["PHSX 222"]
+
+[[term.course]]
+code = "EELE 487"
+title = "Professional Ethics and Practices"
+instructors = [{ given = "Robert", family = "Maher" }]
+credits = 1
+
+[[term.course]]
+code = "EELE 489R"
+title = "Electrical Engineering Design 2"
+instructors = [{ given = "Wataru", family = "Nakagawa" }, { given = "Cory", family = "Mettler" }]
+credits = 3
+prereqs = ["EELE 488R"]
+
+[[term.course]]
+code = "HONR 406"
+title = "Critical Perspectives in Leadership"
+instructors = [{ given = "Richard", family = "Broome" }]
+credits = 4
+prereqs = ["HONR 202IH"]

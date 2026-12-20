@@ -4,10 +4,13 @@ FONT := Iosevka Curly Slab
 INKARGS := --batch-process --export-area-page
 DOTARGS := -Tsvg:cairo -Gpad=0.5 -Nfontname="$(FONT)" -Efontname="$(FONT)"
 
-SOURCES := $(wildcard *.gv)
+SOURCES := $(wildcard courses_*.toml)
 
-PDFS := $(SOURCES:%.gv=%.pdf)
-SVGS := $(SOURCES:%.gv=%.svg)
+GVS := $(SOURCES:%.toml=%.gv)
+PDFS := $(SOURCES:%.toml=%.pdf)
+SVGS := $(SOURCES:%.toml=%.svg)
+
+.SECONDARY: $(GVS)
 
 all: pdf svg
 
@@ -21,6 +24,11 @@ svg: $(SVGS)
 %.svg: %.gv
 	dot $^ $(DOTARGS) -o $@
 
+%.gv: %.toml flowchart.py
+	python3 flowchart.py $< > $@.tmp
+	mv $@.tmp $@
+
 clean:
 	rm -f $(PDFS)
 	rm -f $(SVGS)
+	rm -f $(GVS)
