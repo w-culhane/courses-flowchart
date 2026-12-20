@@ -39,7 +39,7 @@ credits = 3
 [[term.course]]
 code = "ECE 546"
 title = "VLSI Systems Design"
-instructors = [{ given = "W. Rhett", family = "Davis" }]
+instructors = [{ given = "William Rhett", family = "Davis" }]
 credits = 3
 
 [[term.course]]
@@ -74,7 +74,7 @@ credits = 3
 [[term.course]]
 code = "ECE 720"
 title = "Electronic System Level and Physical Design"
-instructors = [{ given = "W. Rhett", family = "Davis" }]
+instructors = [{ given = "William Rhett", family = "Davis" }]
 credits = 3
 prereqs = ["ECE 564"]
 

@@ -12,7 +12,7 @@ credits = 4
 [[term.course]]
 code = "HONR 201US"
 title = "Texts and Critics 1"
-instructors = [{ given = "M.", family = "Lomakina" }]
+instructors = [{ given = "Mariya", family = "Lomakina" }]
 credits = 4
 
 [[term.course]]
@@ -24,7 +24,7 @@ credits = 4
 [[term.course]]
 code = "SPNS 102D"
 title = "Elementary Spanish 2"
-instructors = [{ given = "P.", family = "Gomez" }]
+instructors = [{ given = "Paúl", family = "Gomez" }]
 credits = 3
 
 [[term]]
@@ -33,20 +33,20 @@ name = "Spring 2020"
 [[term.course]]
 code = "CHMY 153"
 title = "Honors Chemistry 2"
-instructors = [{ given = "W.", family = "Steel" }]
+instructors = [{ given = "William", family = "Steel" }]
 credits = 4
 prereqs = ["CHMY 151"]
 
 [[term.course]]
 code = "CS 145RA"
 title = "Web Design"
-instructors = [{ given = "D.", family = "DeFrance" }]
+instructors = [{ given = "Daniel", family = "DeFrance" }]
 credits = 3
 
 [[term.course]]
 code = "HONR 202IH"
 title = "Texts and Critics 2"
-instructors = [{ given = "L.", family = "Rus-Ogilvie" }]
+instructors = [{ given = "Lavonne", family = "Rus-Ogilvie" }]
 credits = 4
 prereqs = ["HONR 201US"]
 
@@ -90,7 +90,7 @@ credits = 4
 [[term.course]]
 code = "M 273Q"
 title = "Multivariable Calculus"
-instructors = [{ given = "J.", family = "Antonioli" }]
+instructors = [{ given = "John", family = "Antonioli" }]
 credits = 4
 prereqs = ["M 182Q"]
 
@@ -164,7 +164,7 @@ prereqs = ["CSCI 127"]
 [[term.course]]
 code = "CSCI 132"
 title = "Basic Data Structures and Algorithms"
-instructors = [{ given = "F.", family = "Rehman" }]
+instructors = [{ given = "Faqeer", family = "Rehman" }]
 credits = 4
 prereqs = ["CSCI 127", "M 181Q"]
 
@@ -255,7 +255,7 @@ prereqs = ["ECHM 307", "ECHM 322"]
 [[term.course]]
 code = "ECHM 490R"
 title = "Undergraduate Research"
-instructors = [{ given = "Connie", family = "Chang" }, { given = "H.", family = "Sanchez" }]
+instructors = [{ given = "Connie", family = "Chang" }, { given = "Humberto", family = "Sanchez" }]
 credits = 1
 
 [[term.course]]
@@ -293,7 +293,7 @@ prereqs = ["CSCI 132"]
 [[term.course]]
 code = "EGEN 310R"
 title = "Multidisciplinary Engineering Design"
-instructors = [{ given = "E.", family = "Varnes" }]
+instructors = [{ given = "Elizabeth", family = "Varnes" }]
 credits = 3
 
 [[term.course]]
