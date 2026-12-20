@@ -81,10 +81,40 @@ class Edge:
     is_coreq: bool = False
 
 
+DATA_KEYS = {"term"}
+TERM_KEYS = {"name", "course"}
+COURSE_KEYS = {
+    "code",
+    "title",
+    "credits",
+    "instructors",
+    "prereqs",
+    "coreqs",
+    "exceptions",
+}
+INSTRUCTOR_KEYS = {"given", "family"}
+
+
+def _check_keys(table: dict, allowed: set[str], where: str) -> None:
+    unknown = sorted(set(table) - allowed)
+    if unknown:
+        raise DataError(f"{where}: unknown key(s) {', '.join(unknown)}")
+
+
 def load_terms(path: Path) -> list[Term]:
     """Parse TOML course data into typed terms and courses with unique node IDs."""
     with path.open("rb") as file:
         data = tomllib.load(file)
+
+    _check_keys(data, DATA_KEYS, "top level")
+    for term_index, raw_term in enumerate(data.get("term", []), 1):
+        term_where = str(raw_term.get("name", f"term {term_index}"))
+        _check_keys(raw_term, TERM_KEYS, term_where)
+        for course_index, raw_course in enumerate(raw_term.get("course", []), 1):
+            course_where = f"{term_where}, {raw_course.get('code', f'course {course_index}')}"
+            _check_keys(raw_course, COURSE_KEYS, course_where)
+            for raw_instructor in raw_course.get("instructors", []):
+                _check_keys(raw_instructor, INSTRUCTOR_KEYS, course_where)
 
     raw_terms = data.get("term", [])
     code_counts = Counter(
