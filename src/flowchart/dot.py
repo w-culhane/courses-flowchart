@@ -260,7 +260,7 @@ def _render_bus_nodes(bus_nodes: Sequence[BusNode]) -> str:
         return ""
     lines = ["    // Edge-bundling branch junctions"]
     attrs = (
-        f'shape=point, label="", width=0.04, height=0.04,'
+        f'shape=point, label="", width=0.08, height=0.08,'
         f' color="{EDGE_COLOR}", fillcolor="{EDGE_COLOR}"'
     )
     for bus_node in bus_nodes:
