@@ -408,23 +408,31 @@ def _course_title_lines(
     wrap: bool = True,
     char_aspect: float = CHAR_ASPECT,
     cell_padding: int = CELL_PADDING,
+    max_title_width: int = MAX_TITLE_WIDTH,
+    code_font_size: int = CODE_FONT_SIZE,
+    title_font_size: int = TITLE_FONT_SIZE,
+    meta_font_size: int = META_FONT_SIZE,
 ) -> tuple[list[str], float, float]:
     code, instructor, credits = header
-    code_w = _text_cell_width(code, CODE_FONT_SIZE, char_aspect, cell_padding)
-    instr_w = _text_cell_width(instructor, META_FONT_SIZE, char_aspect, cell_padding)
-    credits_w = _text_cell_width(credits, META_FONT_SIZE, char_aspect, cell_padding)
+    code_w = _text_cell_width(code, code_font_size, char_aspect, cell_padding)
+    instr_w = (
+        _text_cell_width(instructor, meta_font_size, char_aspect, cell_padding)
+        if instructor
+        else 0.0
+    )
+    credits_w = _text_cell_width(credits, meta_font_size, char_aspect, cell_padding)
     header_w = code_w + instr_w + credits_w
 
     # Don't wrap a title that already fits within the header's natural width.
     header_title_chars = int(
         (header_w - 2 * cell_padding - 1)
-        / _char_width(TITLE_FONT_SIZE, char_aspect)
+        / _char_width(title_font_size, char_aspect)
     )
-    wrap_limit = max(MAX_TITLE_WIDTH, header_title_chars)
+    wrap_limit = max(max_title_width, header_title_chars)
     title_lines = _wrap_title(title, wrap_limit) if wrap else [title]
 
     title_w = max(
-        _text_cell_width(line, TITLE_FONT_SIZE, char_aspect, cell_padding)
+        _text_cell_width(line, title_font_size, char_aspect, cell_padding)
         for line in title_lines
     )
     return title_lines, instr_w, title_w - header_w
@@ -438,6 +446,8 @@ def _box_table(
     wrap: bool = True,
     char_aspect: float = CHAR_ASPECT,
     cell_padding: int = CELL_PADDING,
+    max_title_width: int = MAX_TITLE_WIDTH,
+    compact: bool = False,
 ) -> str:
     """Render a course box: code, instructor and credits over the title.
 
@@ -446,24 +456,51 @@ def _box_table(
     is given that extra width so the other two fit their text.
     """
     code, instructor, credits = header
+    code_fs = 12 if compact else CODE_FONT_SIZE
+    title_fs = 12 if compact else TITLE_FONT_SIZE
+    meta_fs = 11 if compact else META_FONT_SIZE
+    eff_header = (code, "" if compact else instructor, credits)
     title_lines, instr_w, extra = _course_title_lines(
-        header, title, wrap=wrap, char_aspect=char_aspect, cell_padding=cell_padding
+        eff_header,
+        title,
+        wrap=wrap,
+        char_aspect=char_aspect,
+        cell_padding=cell_padding,
+        max_title_width=max_title_width,
+        code_font_size=code_fs,
+        title_font_size=title_fs,
+        meta_font_size=meta_fs,
     )
-    width = f' WIDTH="{round(instr_w + extra)}"' if extra > 0 else ""
-
     title_html = "<BR/>".join(html.escape(line) for line in title_lines)
+
+    if compact:
+        return (
+            f'<TABLE BORDER="1" COLOR="{BORDER_COLOR}" CELLBORDER="0" COLUMNS="*"'
+            f' ROWS="*" CELLSPACING="0" CELLPADDING="{cell_padding}" BGCOLOR="{color}">'
+            "<TR>"
+            f'<TD><FONT POINT-SIZE="{code_fs}" COLOR="{TEXT_COLOR}">'
+            f"<B>{html.escape(code)}</B></FONT></TD>"
+            f'<TD><FONT POINT-SIZE="{meta_fs}" COLOR="{MUTED_TEXT_COLOR}">'
+            f"{html.escape(credits)} cr</FONT></TD>"
+            "</TR>"
+            f'<TR><TD COLSPAN="2"><FONT POINT-SIZE="{title_fs}" COLOR="{TEXT_COLOR}">'
+            f"{title_html}</FONT></TD></TR>"
+            "</TABLE>"
+        )
+
+    width = f' WIDTH="{round(instr_w + extra)}"' if extra > 0 else ""
     return (
         f'<TABLE BORDER="1" COLOR="{BORDER_COLOR}" CELLBORDER="0" COLUMNS="*"'
         f' ROWS="*" CELLSPACING="0" CELLPADDING="{cell_padding}" BGCOLOR="{color}">'
         "<TR>"
-        f'<TD><FONT POINT-SIZE="{CODE_FONT_SIZE}" COLOR="{TEXT_COLOR}">'
+        f'<TD><FONT POINT-SIZE="{code_fs}" COLOR="{TEXT_COLOR}">'
         f"<B>{html.escape(code)}</B></FONT></TD>"
-        f'<TD{width}><FONT POINT-SIZE="{META_FONT_SIZE}" COLOR="{MUTED_TEXT_COLOR}">'
+        f'<TD{width}><FONT POINT-SIZE="{meta_fs}" COLOR="{MUTED_TEXT_COLOR}">'
         f"{html.escape(instructor)}</FONT></TD>"
-        f'<TD><FONT POINT-SIZE="{META_FONT_SIZE}" COLOR="{MUTED_TEXT_COLOR}">'
+        f'<TD><FONT POINT-SIZE="{meta_fs}" COLOR="{MUTED_TEXT_COLOR}">'
         f"{html.escape(credits)}</FONT></TD>"
         "</TR>"
-        f'<TR><TD COLSPAN="3"><FONT POINT-SIZE="{TITLE_FONT_SIZE}" COLOR="{TEXT_COLOR}">'
+        f'<TR><TD COLSPAN="3"><FONT POINT-SIZE="{title_fs}" COLOR="{TEXT_COLOR}">'
         f"{title_html}</FONT></TD></TR>"
         "</TABLE>"
     )
@@ -475,10 +512,12 @@ def format_course_label(
     *,
     char_aspect: float = CHAR_ASPECT,
     cell_padding: int = CELL_PADDING,
+    max_title_width: int = MAX_TITLE_WIDTH,
+    compact: bool = False,
 ) -> str:
     header = (course.code, course.instructor_label, str(course.credits))
     return (
-        f"<{_box_table(header, course.title, color, char_aspect=char_aspect, cell_padding=cell_padding)}>"
+        f"<{_box_table(header, course.title, color, char_aspect=char_aspect, cell_padding=cell_padding, max_title_width=max_title_width, compact=compact)}>"
     )
 
 
@@ -627,6 +666,8 @@ def _render_course_nodes(
     *,
     char_aspect: float = CHAR_ASPECT,
     cell_padding: int = CELL_PADDING,
+    max_title_width: int = MAX_TITLE_WIDTH,
+    compact: bool = False,
 ) -> str:
     term_blocks: list[str] = []
     for term in chart.terms:
@@ -637,6 +678,8 @@ def _render_course_nodes(
                 chart.color_of(course),
                 char_aspect=char_aspect,
                 cell_padding=cell_padding,
+                max_title_width=max_title_width,
+                compact=compact,
             )
             # Nodes sharing a group are kept in straight chains where possible.
             group = (
@@ -669,18 +712,26 @@ def render_dot(
     *,
     char_aspect: float = CHAR_ASPECT,
     cell_padding: int = CELL_PADDING,
+    max_title_width: int = MAX_TITLE_WIDTH,
+    ranksep: float = 0.8,
+    nodesep: float = 0.32,
     include_legend: bool = True,
+    compact: bool = False,
 ) -> str:
     """Render the validated course graph in Graphviz DOT format."""
     terms = list(chart.terms)
     sections = [
-        "    ranksep=0.8; nodesep=0.32; rankdir=LR; splines=spline;"
+        f"    ranksep={ranksep}; nodesep={nodesep}; rankdir=LR; splines=spline;"
         " outputorder=edgesfirst; mclimit=10;",
         _render_legend(chart.groups) if include_legend else "",
         _render_term_timeline(terms),
         _render_rank_groups(terms),
         _render_course_nodes(
-            chart, char_aspect=char_aspect, cell_padding=cell_padding
+            chart,
+            char_aspect=char_aspect,
+            cell_padding=cell_padding,
+            max_title_width=max_title_width,
+            compact=compact,
         ),
         _render_edges(edges),
     ]
@@ -688,7 +739,7 @@ def render_dot(
     return f"digraph {dot_quote(graph_name)} {{\n{body}\n}}\n"
 
 
-JSON_CANVAS_PAD = 18.0
+JSON_CANVAS_PAD = 12.0
 
 
 def _spline_path_d(
@@ -736,8 +787,10 @@ def build_layout_json(
     chart: Chart,
     dot_json: dict,
     *,
-    char_aspect: float = 0.64,
-    cell_padding: int = 6,
+    char_aspect: float = 0.62,
+    cell_padding: int = 5,
+    max_title_width: int = 21,
+    compact: bool = True,
 ) -> dict:
     """Combine TOML course metadata with Graphviz -Tjson geometry."""
     bb = [float(v) for v in dot_json["bb"].split(",")]
@@ -792,13 +845,21 @@ def build_layout_json(
             obj = by_name[course.node_id]
             gx0, gy0, gx1, gy1 = _node_rect(obj)
             group = chart.group_of(course)
-            header = (course.code, course.instructor_label, str(course.credits))
+            header = (
+                course.code,
+                "" if compact else course.instructor_label,
+                f"{course.credits} cr" if compact else str(course.credits),
+            )
             title_lines, _, _ = _course_title_lines(
                 header,
                 course.title,
                 wrap=True,
                 char_aspect=char_aspect,
                 cell_padding=cell_padding,
+                max_title_width=max_title_width,
+                code_font_size=12 if compact else CODE_FONT_SIZE,
+                title_font_size=12 if compact else TITLE_FONT_SIZE,
+                meta_font_size=11 if compact else META_FONT_SIZE,
             )
             courses_out.append(
                 {
@@ -941,6 +1002,29 @@ def main() -> None:
         help="HTML table cell padding in points.",
     )
     parser.add_argument(
+        "--max-title-width",
+        type=int,
+        default=MAX_TITLE_WIDTH,
+        help="Maximum title characters per line before wrapping.",
+    )
+    parser.add_argument(
+        "--ranksep",
+        type=float,
+        default=0.8,
+        help="Horizontal spacing between term columns in inches.",
+    )
+    parser.add_argument(
+        "--nodesep",
+        type=float,
+        default=0.32,
+        help="Vertical spacing between courses in inches.",
+    )
+    parser.add_argument(
+        "--compact",
+        action="store_true",
+        help="Use compact cards (code + credits over title) for web JSON layout.",
+    )
+    parser.add_argument(
         "--no-legend",
         action="store_true",
         help="Omit the Graphviz legend (used for web JSON layout).",
@@ -970,7 +1054,15 @@ def main() -> None:
             sys.exit(f"{args.to_json}: {error}")
         dot_json = json.load(sys.stdin)
         chart_name = args.to_json.stem.removeprefix("courses_")
-        payload = build_layout_json(chart_name, chart, dot_json)
+        payload = build_layout_json(
+            chart_name,
+            chart,
+            dot_json,
+            char_aspect=args.char_aspect,
+            cell_padding=args.cell_padding,
+            max_title_width=args.max_title_width,
+            compact=args.compact,
+        )
         json.dump(payload, sys.stdout, indent=2)
         sys.stdout.write("\n")
         return
@@ -992,7 +1084,11 @@ def main() -> None:
             edges,
             char_aspect=args.char_aspect,
             cell_padding=args.cell_padding,
+            max_title_width=args.max_title_width,
+            ranksep=args.ranksep,
+            nodesep=args.nodesep,
             include_legend=not args.no_legend,
+            compact=args.compact,
         )
     )
 
