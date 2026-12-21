@@ -4,13 +4,16 @@ from contextlib import redirect_stdout
 import io
 import json
 from pathlib import Path
+import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from flowchart.cli import main
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = ROOT / "data"
 
 
 class TestCli(unittest.TestCase):
@@ -96,6 +99,49 @@ credits = 3
             self.assertRaisesRegex(SystemExit, "no <svg>"),
         ):
             main(["--style-svg"])
+
+
+@unittest.skipUnless(shutil.which("dot"), "needs Graphviz")
+class TestWithGraphviz(unittest.TestCase):
+    """Feed real dot output through the code that reads it."""
+
+    COURSES = str(DATA_DIR / "courses_grad.toml")
+
+    def run_main(self, args: list[str], stdin: str = "") -> str:
+        out = io.StringIO()
+        with patch("sys.stdin", io.StringIO(stdin)), redirect_stdout(out):
+            main(args)
+        return out.getvalue()
+
+    def dot(self, layout: Path, output: str) -> str:
+        source = self.run_main(["--layout", str(layout), self.COURSES])
+        return subprocess.run(
+            ["dot", f"-T{output}"],
+            input=source,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+
+    def test_json_holds_every_course_and_requisite(self) -> None:
+        layout = ROOT / "layout" / "courses_grad.toml"
+        args = ["--layout", str(layout), "--to-json", self.COURSES]
+        payload = json.loads(self.run_main(args, self.dot(layout, "json")))
+        wanted = {
+            (code, course["id"])
+            for course in payload["courses"]
+            for code in course["prereqs"] + course["coreqs"]
+        }
+        self.assertEqual(len(payload["courses"]), 12)
+        self.assertEqual({(e["from"], e["to"]) for e in payload["edges"]}, wanted)
+
+    def test_check_fails_when_a_limit_is_broken(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            layout = Path(tmp) / "layout.toml"
+            layout.write_text("[limits]\nclearance = 9999\n", encoding="utf-8")
+            args = ["--layout", str(layout), "--check", self.COURSES]
+            with self.assertRaisesRegex(SystemExit, "is under 9999"):
+                self.run_main(args, self.dot(layout, "json"))
 
 
 if __name__ == "__main__":
