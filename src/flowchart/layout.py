@@ -1,7 +1,7 @@
 """Shared text measurement, title wrapping, and timeline layout helpers."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import re
 import textwrap
 
@@ -145,7 +145,8 @@ def bundle_edges(
     branches split and the trunk spans at least two ranks, avoiding short stub
     junctions and inline beads. Multi-target fan-outs into the same term are
     placed two ranks ahead of their targets so sibling branches have runway to
-    separate cleanly instead of crowding through a single inter-rank gap.
+    separate cleanly instead of crowding through a single inter-rank gap. Weights
+    set on the chart override the final stretch into the target.
     """
     by_id: dict[str, Course] = {
         course.node_id: course for term in chart.terms for course in term.courses
@@ -242,6 +243,12 @@ def bundle_edges(
             prev_id = junction_id
             prev_term = junction_term
 
+    sources = {bus.node_id: bus.source_id for bus in bus_nodes}
+    links = [(sources.get(e.source_id, e.source_id), e.target_id) for e in routed]
+    routed = [
+        replace(edge, weight=chart.weights.get(link, edge.weight))
+        for link, edge in zip(links, routed)
+    ]
     return bus_nodes, routed
 
 

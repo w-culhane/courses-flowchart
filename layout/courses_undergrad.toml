@@ -12,6 +12,10 @@ tangles = 0
 detour = 1.0
 clearance = 6.5
 
+# How strongly a requisite pulls its two courses level; most are 1 to 3.
+[weights]
+"EELE 317 -> EELE 488R" = 6  # Keeps senior design beside the other EELE courses.
+
 # Courses from top to bottom in each term, as a strong hint to Graphviz. Courses
 # not listed go last. "make tune" rewrites this table, which must stay last.
 [order]

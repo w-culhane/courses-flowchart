@@ -5,7 +5,8 @@ import tempfile
 import tomllib
 import unittest
 
-from flowchart.loader import load_chart
+from flowchart.dot import render_dot
+from flowchart.loader import load_chart, resolve_edges
 from flowchart.models import Chart, Course, DataError, Group, Term
 from flowchart.presentation import (
     Presentation,
@@ -69,11 +70,29 @@ class TestPresentation(unittest.TestCase):
             with self.subTest(message), self.assertRaisesRegex(DataError, message):
                 apply_presentation(base, presentation)
 
+    def linked_chart(self) -> Chart:
+        courses = (
+            Course("A 1", "X", 3, (), (), (), (), 0, "A 1"),
+            Course("A 2", "X", 3, (), ("A 1",), (), (), 1, "A 2"),
+        )
+        return Chart((), (Term("Fall", courses[:1]), Term("Spring", courses[1:])))
+
+    def test_weights_apply_to_requisites(self) -> None:
+        chart = apply_presentation(
+            self.linked_chart(), Presentation(weights={"A 1 -> A 2": 6})
+        )
+        dot = render_dot("sample", chart, resolve_edges(chart.terms))
+        self.assertIn('"A 1" -> "A 2" [weight=6];', dot)
+        for key in ("A 2 -> A 1", "A 1"):
+            with self.subTest(key), self.assertRaisesRegex(DataError, "not a requisite"):
+                apply_presentation(self.linked_chart(), Presentation(weights={key: 6}))
+
     def test_malformed_files_are_rejected(self) -> None:
         for text, message in (
             ("[oops]\n", "unknown table oops"),
             ("order = 3\n", "order must be a table"),
             ('[colors]\nCS = "lightyellow"\n', "must be .white. or"),
+            ('[weights]\n"A -> B" = 0\n', "must be a positive whole number"),
             ("[limits]\nspeed = 1\n", "unknown limit speed"),
             ("[limits]\ncrossings = true\n", "must be a number"),
             ('[order]\nFall = "CS 100"\n', "must be a list of strings"),

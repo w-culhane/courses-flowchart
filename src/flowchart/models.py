@@ -1,6 +1,7 @@
 """Domain data models for course flowcharts."""
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 
 class DataError(Exception):
@@ -59,6 +60,8 @@ class Group:
 class Chart:
     groups: tuple[Group, ...]
     terms: tuple[Term, ...]
+    # How strongly links pull courses level, by (source, target) node IDs.
+    weights: Mapping[tuple[str, str], int] = field(default_factory=dict)
 
     def color_of(self, course: Course) -> str:
         return self.group_of(course).color if self.groups else "white"

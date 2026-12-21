@@ -51,6 +51,9 @@ Presentation lives in a separate, optional layout file:
     detour = 0.9            # Most summed extra line length.
     clearance = 5           # Least points between a line and another box.
 
+    [weights]               # Pull linked courses level; most links are 1 to 3.
+    "ECHM 328 -> ECHM 411R" = 6
+
     [order]                 # Top to bottom; rewritten by "make tune".
     "Fall 2022" = ["ECHM 328", "ECHM 411R"]
 

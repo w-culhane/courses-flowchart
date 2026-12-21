@@ -5,6 +5,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 import re
 import tomllib
+from typing import Any
 
 from .models import Chart, DataError, Group
 from .theme import DARK_PALETTE
@@ -20,10 +21,15 @@ class Presentation:
     limits: Mapping[str, float] = field(default_factory=dict)
     order: Mapping[str, Sequence[str]] = field(default_factory=dict)
     dark_colors: Mapping[str, str] = field(default_factory=dict)
+    weights: Mapping[str, int] = field(default_factory=dict)
 
 
 def _is_number(value: object) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _is_weight(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
 
 
 def _is_hex(value: object) -> bool:
@@ -42,6 +48,7 @@ def load_presentation(path: Path) -> Presentation:
         "colors": (lambda v: v == "white" or _is_hex(v), '"white" or "#rrggbb"'),
         "dark_colors": (_is_hex, '"#rrggbb"'),
         "limits": (_is_number, "a number"),
+        "weights": (_is_weight, "a positive whole number"),
         "order": (_is_texts, "a list of strings"),
     }
     for table, values in data.items():
@@ -87,8 +94,27 @@ def _recolor(groups: Sequence[Group], presentation: Presentation) -> tuple[Group
     return tuple(result)
 
 
+def _resolve_links(
+    chart: Chart, table: str, settings: Mapping[str, Any]
+) -> dict[tuple[str, str], Any]:
+    """Turn "SOURCE -> TARGET" keys into pairs, checking each is a requisite."""
+    requisites = {
+        (code, course.node_id)
+        for term in chart.terms
+        for course in term.courses
+        for code in course.prereqs + course.coreqs
+    }
+    links = {}
+    for key, value in settings.items():
+        source, _, target = key.partition(" -> ")
+        if (source, target) not in requisites:
+            raise DataError(f"{table}: {key} is not a requisite in the chart")
+        links[source, target] = value
+    return links
+
+
 def apply_presentation(chart: Chart, presentation: Presentation) -> Chart:
-    """Recolor groups and reorder courses; unlisted courses go last."""
+    """Recolor groups, reorder courses, and adjust links; unlisted courses go last."""
     groups = _recolor(chart.groups, presentation)
     term_names = {term.name for term in chart.terms}
     for name in presentation.order:
@@ -110,7 +136,11 @@ def apply_presentation(chart: Chart, presentation: Presentation) -> Chart:
             term.courses, key=lambda c: position.get(c.node_id, len(position))
         )
         terms.append(replace(term, courses=tuple(courses)))
-    return Chart(groups, tuple(terms))
+    return Chart(
+        groups,
+        tuple(terms),
+        weights=_resolve_links(chart, "weights", presentation.weights),
+    )
 
 
 def _toml_quote(text: str) -> str:
