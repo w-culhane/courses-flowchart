@@ -41,7 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--ranksep",
         type=float,
-        default=0.8,
+        default=0.75,
         help="Horizontal spacing between term columns in inches.",
     )
     parser.add_argument(

@@ -22,7 +22,7 @@ PDFS := $(NAMES:%=$(BUILD_DIR)/%.pdf)
 SVGS := $(NAMES:%=$(BUILD_DIR)/%.svg)
 JSONS := $(NAMES:%=$(BUILD_DIR)/%.json)
 
-JSON_PYARGS := --compact --char-aspect 0.60 --cell-padding 4 --max-title-width 21 --ranksep 0.30 --nodesep 0.25 --no-legend
+JSON_PYARGS := --compact --char-aspect 0.60 --cell-padding 4 --max-title-width 21 --ranksep 0.45 --nodesep 0.28 --no-legend
 
 .SECONDARY: $(GVS) $(JSON_GVS)
 

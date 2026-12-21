@@ -180,7 +180,7 @@ def _render_term_timeline(terms: Sequence[Term]) -> str:
         chain = " -> ".join(
             dot_quote(term_label_id(term, position)) for term in terms
         )
-        lines.append(f"    {{node [shape=none,margin=0.06,group={group}];")
+        lines.append(f'    {{node [shape=none,margin="0.06,0.14",group={group}];')
         lines.append(
             f'        edge [color="{TIMELINE_COLOR}", arrowsize=0.7, penwidth=1.2, weight=100];'
         )
@@ -245,13 +245,7 @@ def _render_course_nodes(
                 max_title_width=max_title_width,
                 compact=compact,
             )
-            # Nodes sharing a group are kept in straight chains where possible.
-            group = (
-                f"group={dot_quote(chart.group_of(course).name)}, "
-                if chart.groups
-                else ""
-            )
-            lines.append(f"    {dot_quote(course.node_id)} [{group}label={label}];")
+            lines.append(f"    {dot_quote(course.node_id)} [label={label}];")
         term_blocks.append("\n".join(lines))
     return "\n\n".join(term_blocks)
 
@@ -277,7 +271,7 @@ def render_dot(
     char_aspect: float = CHAR_ASPECT,
     cell_padding: int = CELL_PADDING,
     max_title_width: int = MAX_TITLE_WIDTH,
-    ranksep: float = 0.8,
+    ranksep: float = 0.75,
     nodesep: float = 0.32,
     include_legend: bool = True,
     compact: bool = False,
@@ -285,7 +279,7 @@ def render_dot(
     """Render the validated course graph in Graphviz DOT format."""
     sections = [
         f"    ranksep={ranksep}; nodesep={nodesep}; rankdir=LR; splines=spline;"
-        " outputorder=edgesfirst; mclimit=10;",
+        " outputorder=edgesfirst; mclimit=100;",
         _render_legend(chart.groups) if include_legend else "",
         _render_term_timeline(chart.terms),
         _render_rank_groups(chart.terms),

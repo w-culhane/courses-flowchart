@@ -83,6 +83,9 @@ class TestLayoutAndDot(unittest.TestCase):
 
         no_legend = render_dot("sample", chart, edges, include_legend=False)
         self.assertNotIn("labelloc=b;", no_legend)
+        self.assertIn("mclimit=100;", dot)
+        self.assertNotIn('group="CS"', dot)
+        self.assertIn('group="timeline (top)"', dot)
 
 
 if __name__ == "__main__":
