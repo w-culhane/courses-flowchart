@@ -162,6 +162,20 @@ credits = 3
                     message = str(error)
             return out.getvalue(), message, layout_path.read_text(encoding="utf-8")
 
+    def test_keeps_other_edits_made_during_the_search(self) -> None:
+        edited = self.LAYOUT.replace("tangles = 0", "tangles = 5")
+        _, message, layout = self.run_main(self.COURSES, edited)
+        self.assertEqual(message, "")
+        self.assertIn("tangles = 5", layout)
+        self.assertLess(layout.index("CS 2"), layout.index("CS 1"))
+
+    def test_leaves_an_order_edited_during_the_search(self) -> None:
+        edited = self.LAYOUT.replace('"CS 1", "CS 2"', '"CS 2"')
+        output, message, layout = self.run_main(self.COURSES, edited)
+        self.assertIn("edited during the search", message)
+        self.assertIn('"CS 1"', output)
+        self.assertEqual(layout, edited)
+
     def test_names_the_course_file_when_it_is_invalid(self) -> None:
         _, message, _ = self.run_main(self.COURSES.replace("3", '"x"'))
         self.assertIn("c.toml: ", message)

@@ -21,10 +21,11 @@ import shlex
 import subprocess
 import sys
 import time
+import tomllib
 
 from .cli import build_parser, load_inputs, render_chart
 from .models import Chart, DataError
-from .presentation import replace_order
+from .presentation import load_presentation, replace_order
 from .quality import Quality, measure
 
 Order = dict[str, tuple[str, ...]]
@@ -184,6 +185,17 @@ def search(
     return current, best[0]
 
 
+def save_order(path: Path, order: Order, original: Mapping[str, Sequence[str]]) -> None:
+    """Write an order, keeping other edits made to the file since it was read."""
+    if load_presentation(path).order != original:
+        raise DataError(
+            "[order] was edited during the search, so it was left alone;"
+            " the order found is above"
+        )
+    text = path.read_text(encoding="utf-8")
+    path.write_text(replace_order(text, order), encoding="utf-8")
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="flowchart.tune", description=__doc__)
     parser.add_argument("courses", type=Path)
@@ -202,8 +214,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     ]
     chart, presentation = load_inputs(args.courses, args.layout)
     try:
-        text = args.layout.read_text(encoding="utf-8")
-        replace_order(text, {})  # Reject an unwritable layout before searching.
+        # Reject an unwritable layout before searching.
+        replace_order(args.layout.read_text(encoding="utf-8"), {})
         current, best = search(
             chart,
             variants,
@@ -226,7 +238,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     if best.rank >= current.rank:
         print("No better order found; layout file unchanged.")
         return
-    args.layout.write_text(replace_order(text, best.order), encoding="utf-8")
+    try:
+        save_order(args.layout, best.order, presentation.order)
+    except (DataError, tomllib.TOMLDecodeError, OSError) as error:
+        print(replace_order("[order]\n", best.order), end="")
+        sys.exit(f"{args.layout}: {error}")
     print(f"Wrote {args.layout}")
 
 
