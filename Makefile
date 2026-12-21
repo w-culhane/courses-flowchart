@@ -1,4 +1,4 @@
-.PHONY: all clean pdf svg json
+.PHONY: all clean pdf svg json test
 
 FONT := Iosevka Curly Slab
 JSON_FONT := Liberation Mono
@@ -33,6 +33,9 @@ pdf: $(PDFS)
 svg: $(SVGS)
 
 json: $(JSONS)
+
+test:
+	$(PYTHON) -m unittest discover -s tests -v
 
 $(BUILD_DIR):
 	mkdir -p $@

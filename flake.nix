@@ -38,8 +38,16 @@
 
           FONTCONFIG_FILE = fontsConf pkgs;
 
+          doCheck = true;
+
           preBuild = ''
             export HOME=$TMPDIR
+          '';
+
+          checkPhase = ''
+            runHook preCheck
+            make test
+            runHook postCheck
           '';
 
           installPhase = ''
