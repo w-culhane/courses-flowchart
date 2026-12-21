@@ -138,6 +138,18 @@ class TestLayoutAndDot(unittest.TestCase):
         self.assertIn("shape=point", dot)
         self.assertIn("arrowhead=none", dot)
 
+    def test_render_dot_chains_courses_in_data_order(self) -> None:
+        courses = tuple(
+            Course(code, "X", 3, (), (), (), (), 0, code)
+            for code in ("CS 300", "CS 100", "CS 200")
+        )
+        chart = Chart(
+            groups=(Group("CS", ("CS",), (), "#b3e2cd"),),
+            terms=(Term("Fall", courses),),
+        )
+        dot = render_dot("sample", chart, [])
+        self.assertIn('"Fall (top)" -> "CS 300" -> "CS 100" -> "CS 200";', dot)
+
     def test_bundle_edges_skips_short_stub_junctions(self) -> None:
         src = Course("ECHM 201", "Intro", 4, (), (), (), (), 0, "ECHM 201")
         t1 = Course("ECHM 307", "Thermo", 3, (), ("ECHM 201",), (), (), 2, "ECHM 307")

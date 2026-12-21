@@ -1,0 +1,27 @@
+# Presentation settings for data/courses_grad.toml. Nothing here affects course data.
+
+# Any Graphviz color; groups not listed take palette colors in order.
+[colors]
+"Other" = "white"
+
+# Courses from top to bottom in each term, as a strong hint to Graphviz. Courses
+# not listed go last.
+[order]
+"Fall 2025" = [
+    "ECE 600",
+    "ECE 564",
+    "ECE 563",
+    "ECE 560",
+]
+"Spring 2026" = [
+    "ECE 745",
+    "ECE 546",
+    "ECE 506",
+    "ECE 721",
+]
+"Fall 2026" = [
+    "ECE 570",
+    "ECE 748",
+    "ECE 720",
+    "ECE 592",
+]

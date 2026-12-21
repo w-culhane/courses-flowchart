@@ -6,6 +6,7 @@ DOTARGS := -Gpad=0.5 -Nfontname="$(FONT)" -Efontname="$(FONT)" -Gfontname="$(FON
 JSON_DOTARGS := -Gpad=0 -Nfontname="$(JSON_FONT)" -Efontname="$(JSON_FONT)" -Gfontname="$(JSON_FONT)"
 
 DATA_DIR := data
+LAYOUT_DIR := layout
 BUILD_DIR := build
 SRC_DIR := src
 
@@ -47,16 +48,16 @@ $(BUILD_DIR)/%.svg: $(BUILD_DIR)/%.gv $(PY_SOURCES) | $(BUILD_DIR)
 	dot $< -Tsvg:cairo $(DOTARGS) | $(FLOWCHART) --style-svg > $@.tmp
 	mv $@.tmp $@
 
-$(BUILD_DIR)/%.json: $(BUILD_DIR)/%.json.gv $(DATA_DIR)/%.toml $(PY_SOURCES) | $(BUILD_DIR)
-	dot $< -Tjson $(JSON_DOTARGS) | $(FLOWCHART) $(JSON_PYARGS) --to-json $(DATA_DIR)/$*.toml > $@.tmp
+$(BUILD_DIR)/%.json: $(BUILD_DIR)/%.json.gv $(DATA_DIR)/%.toml $(LAYOUT_DIR)/%.toml $(PY_SOURCES) | $(BUILD_DIR)
+	dot $< -Tjson $(JSON_DOTARGS) | $(FLOWCHART) $(JSON_PYARGS) --layout $(LAYOUT_DIR)/$*.toml --to-json $(DATA_DIR)/$*.toml > $@.tmp
 	mv $@.tmp $@
 
-$(BUILD_DIR)/%.gv: $(DATA_DIR)/%.toml $(PY_SOURCES) | $(BUILD_DIR)
-	$(FLOWCHART) $< > $@.tmp
+$(BUILD_DIR)/%.gv: $(DATA_DIR)/%.toml $(LAYOUT_DIR)/%.toml $(PY_SOURCES) | $(BUILD_DIR)
+	$(FLOWCHART) --layout $(LAYOUT_DIR)/$*.toml $< > $@.tmp
 	mv $@.tmp $@
 
-$(BUILD_DIR)/%.json.gv: $(DATA_DIR)/%.toml $(PY_SOURCES) | $(BUILD_DIR)
-	$(FLOWCHART) $(JSON_PYARGS) $< > $@.tmp
+$(BUILD_DIR)/%.json.gv: $(DATA_DIR)/%.toml $(LAYOUT_DIR)/%.toml $(PY_SOURCES) | $(BUILD_DIR)
+	$(FLOWCHART) $(JSON_PYARGS) --layout $(LAYOUT_DIR)/$*.toml $< > $@.tmp
 	mv $@.tmp $@
 
 clean:

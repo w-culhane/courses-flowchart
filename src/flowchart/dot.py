@@ -225,22 +225,21 @@ def _render_rank_groups(
         members = " ".join(f"{dot_quote(node_id)};" for node_id in rank_nodes)
         lines.append(f"        {{rank=same; {members}}}")
     lines.append("    }")
-    # Flat edges within a rank place tail above head in rankdir=LR, pinning
-    # term headers cleanly above (and, on larger charts, below) the courses.
+    # Flat edges within a rank place tail above head in rankdir=LR. Chaining each
+    # term's courses steers them toward the order given, below the term header
+    # (and, on larger charts, above the footer). Graphviz may still swap a few
+    # neighbors to avoid crossings. Junctions float freely between the labels.
     lines.append("    {edge [style=invis];")
     for term_index, term in enumerate(terms):
-        top = dot_quote(term_label_id(term, "top"))
-        bottom = dot_quote(term_label_id(term, "bottom"))
-        mid_nodes = [*(c.node_id for c in term.courses), *bus_by_term.get(term_index, ())]
-        if dual and not mid_nodes:
-            lines.append(f"        {top} -> {bottom};")
-            continue
-        for node_id in mid_nodes:
-            node = dot_quote(node_id)
-            if dual:
-                lines.append(f"        {top} -> {node} -> {bottom};")
-            else:
-                lines.append(f"        {top} -> {node};")
+        top = term_label_id(term, "top")
+        ends = [term_label_id(term, "bottom")] if dual else []
+        course_ids = [course.node_id for course in term.courses]
+        free_ids = bus_by_term.get(term_index, ())
+        chains = [[top, *course_ids, *ends]]
+        chains += [[top, node_id, *ends] for node_id in free_ids]
+        for chain in chains:
+            if len(chain) > 1:
+                lines.append(f"        {' -> '.join(map(dot_quote, chain))};")
     lines.append("    }")
     return "\n".join(lines)
 

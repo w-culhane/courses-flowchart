@@ -118,7 +118,6 @@ class TestValidationAndLoading(unittest.TestCase):
 [[group]]
 name = "Special"
 courses = ["CS 200"]
-color = "white"
 
 [[group]]
 name = "CS Core"
@@ -144,7 +143,7 @@ credits = 3
 
         c101, c200 = chart.terms[0].courses
         self.assertEqual(chart.group_of(c200).name, "Special")
-        self.assertEqual(chart.color_of(c200), "white")
+        self.assertEqual(chart.color_of(c200), PALETTE[0])
         self.assertEqual(chart.group_of(c101).name, "CS Core")
         self.assertEqual(chart.color_of(c101), PALETTE[1])
 

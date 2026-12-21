@@ -14,7 +14,6 @@ GROUP_FIELDS = {
     "name": ("text", True),
     "subjects": ("texts", False),
     "courses": ("texts", False),
-    "color": ("text", False),
 }
 TERM_FIELDS = {"name": ("text", True), "course": ("tables", False)}
 COURSE_FIELDS = {
@@ -95,7 +94,7 @@ def load_groups(data: dict) -> tuple[Group, ...]:
             if member in seen:
                 raise DataError(f"{member} is in both {seen[member]} and {name}")
             seen[member] = name
-        groups.append(Group(name, subjects, courses, raw_group.get("color", color)))
+        groups.append(Group(name, subjects, courses, color))
     return tuple(groups)
 
 

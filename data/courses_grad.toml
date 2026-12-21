@@ -18,7 +18,6 @@ courses = ["ECE 570"]
 [[group]]
 name = "Other"
 courses = ["ECE 600"]
-color = "white"
 
 [[term]]
 name = "Fall 2025"

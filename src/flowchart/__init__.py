@@ -1,6 +1,7 @@
 """Generate a Graphviz course flowchart from TOML course data.
 
-Usage: python3 -m flowchart data/courses_grad.toml > build/courses_grad.gv
+Usage: python3 -m flowchart --layout layout/courses_grad.toml \\
+           data/courses_grad.toml > build/courses_grad.gv
 
 Terms are listed in order, each with the courses taken that term:
 
@@ -29,12 +30,20 @@ Courses are colored by group, listed in the legend in order:
 A group takes whole subjects (the code before the space), single courses,
 or both; a course listed by code joins that group rather than its
 subject's. Every course must fall in one group.
-Groups take palette colors in order unless they set color (any Graphviz
-color, such as "white" or "#e0e0e0").
 Instructors render as given initial and family name ("R. Anderson"); an
 empty list renders as "N/A". Prereqs are drawn solid and must come from an
 earlier term, unless listed in exceptions. Coreqs are drawn dashed and may
 come from the same or an earlier term. Term credit totals are computed.
+
+Presentation lives in a separate, optional layout file:
+
+    [colors]                # Any Graphviz color; others follow the palette.
+    "Other" = "white"
+
+    [order]                 # Top to bottom; as a hint.
+    "Fall 2022" = ["ECHM 328", "ECHM 411R"]
+
+Order is a strong hint that Graphviz may bend; unlisted courses go last.
 """
 
 from .dot import format_course_label, render_dot

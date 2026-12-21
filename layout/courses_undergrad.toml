@@ -1,0 +1,99 @@
+# Presentation settings for data/courses_undergrad.toml. Nothing here affects course data.
+
+# Any Graphviz color; groups not listed take palette colors in order.
+[colors]
+"Honors and electives" = "white"
+
+# Courses from top to bottom in each term, as a strong hint to Graphviz. Courses
+# not listed go last.
+[order]
+"Fall 2019" = [
+    "M 181Q",
+    "CHMY 151",
+    "SPNS 102D",
+    "HONR 201US",
+]
+"Spring 2020" = [
+    "PHSX 220",
+    "M 182Q",
+    "CHMY 153",
+    "HONR 202IH",
+    "CS 145RA",
+]
+"Fall 2020" = [
+    "PHSX 222",
+    "M 273Q",
+    "CHMY 331",
+    "CHMY 311",
+    "EELE 261",
+]
+"Winter 2020-21" = [
+    "CSCI 127",
+]
+"Spring 2021" = [
+    "EELE 367",
+    "M 274",
+    "ECHM 201",
+    "EGEN 102",
+    "CHMY 333",
+]
+"Summer 2021" = [
+    "EELE 371",
+    "CSCI 132",
+    "CSCI 112",
+    "EMAT 251",
+]
+"Fall 2021" = [
+    "EELE 467",
+    "EELE 101",
+    "ECHM 307",
+    "ECHM 321",
+    "ECHM 322",
+    "ECNS 251IS",
+]
+"Spring 2022" = [
+    "EELE 468",
+    "EELE 408",
+    "EELE 201",
+    "EBIO 438",
+    "CHMY 373",
+    "ECHM 323",
+    "ECHM 490R",
+]
+"Summer 2022" = [
+    "CSCI 232",
+    "EGEN 350",
+    "EGEN 310R",
+]
+"Fall 2022" = [
+    "CSCI 460",
+    "EELE 203",
+    "ECHM 442",
+    "ECHM 328",
+    "ECHM 451",
+    "ECHM 411R",
+]
+"Spring 2023" = [
+    "EELE 308",
+    "EELE 317",
+    "EELE 321",
+    "ECHM 443",
+    "ECHM 424",
+    "EGEN 488",
+    "ECHM 412R",
+]
+"Fall 2023" = [
+    "CSCI 246",
+    "CSCI 466",
+    "EELE 334",
+    "EELE 488R",
+    "HONR 400",
+]
+"Spring 2024" = [
+    "EELE 465",
+    "EELE 484",
+    "EELE 487",
+    "EELE 489R",
+    "ECHM 407",
+    "HONR 406",
+]

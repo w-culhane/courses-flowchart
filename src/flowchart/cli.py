@@ -10,7 +10,8 @@ import tomllib
 from .dot import render_dot
 from .json_export import build_layout_json
 from .loader import load_chart, resolve_edges
-from .models import DataError
+from .models import Chart, DataError
+from .presentation import apply_presentation, load_presentation
 from .svg import style_svg
 from .theme import CELL_PADDING, CHAR_ASPECT, MAX_TITLE_WIDTH
 
@@ -71,8 +72,27 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="COURSES.toml",
         help="Read Graphviz -Tjson from stdin and write clean layout JSON.",
     )
+    parser.add_argument(
+        "--layout",
+        type=Path,
+        metavar="LAYOUT.toml",
+        help="Presentation settings: group colors and course order.",
+    )
     parser.add_argument("courses", nargs="?", type=Path, help="Path to COURSES.toml")
     return parser
+
+
+def _load(courses: Path, layout: Path | None) -> Chart:
+    path = courses
+    try:
+        chart = load_chart(courses)
+        resolve_edges(chart.terms)
+        if layout is None:
+            return chart
+        path = layout
+        return apply_presentation(chart, load_presentation(layout))
+    except (DataError, tomllib.TOMLDecodeError) as error:
+        sys.exit(f"{path}: {error}")
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -83,17 +103,17 @@ def main(argv: Sequence[str] | None = None) -> None:
         sys.stdout.write(style_svg(sys.stdin.read()))
         return
 
+    courses = args.to_json or args.courses
+    if courses is None:
+        parser.error("COURSES.toml is required")
+    chart = _load(courses, args.layout)
+    chart_name = courses.stem.removeprefix("courses_")
+
     if args.to_json is not None:
-        try:
-            chart = load_chart(args.to_json)
-        except (DataError, tomllib.TOMLDecodeError) as error:
-            sys.exit(f"{args.to_json}: {error}")
-        dot_json = json.load(sys.stdin)
-        chart_name = args.to_json.stem.removeprefix("courses_")
         payload = build_layout_json(
             chart_name,
             chart,
-            dot_json,
+            json.load(sys.stdin),
             char_aspect=args.char_aspect,
             cell_padding=args.cell_padding,
             max_title_width=args.max_title_width,
@@ -103,21 +123,11 @@ def main(argv: Sequence[str] | None = None) -> None:
         sys.stdout.write("\n")
         return
 
-    if args.courses is None:
-        parser.error("COURSES.toml is required")
-
-    try:
-        chart = load_chart(args.courses)
-        edges = resolve_edges(chart.terms)
-    except (DataError, tomllib.TOMLDecodeError) as error:
-        sys.exit(f"{args.courses}: {error}")
-
-    graph_name = args.courses.stem.removeprefix("courses_")
     sys.stdout.write(
         render_dot(
-            graph_name,
+            chart_name,
             chart,
-            edges,
+            resolve_edges(chart.terms),
             char_aspect=args.char_aspect,
             cell_padding=args.cell_padding,
             max_title_width=args.max_title_width,

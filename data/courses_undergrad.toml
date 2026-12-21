@@ -33,7 +33,6 @@ subjects = ["M", "PHSX", "CHMY", "EGEN", "EMAT"]
 [[group]]
 name = "Honors and electives"
 subjects = ["HONR", "SPNS", "ECNS", "CS"]
-color = "white"
 
 [[term]]
 name = "Fall 2019"
