@@ -21,12 +21,10 @@ import shlex
 import subprocess
 import sys
 import time
-import tomllib
 
-from .cli import build_parser, render_chart
-from .loader import load_chart
+from .cli import build_parser, load_inputs, render_chart
 from .models import Chart, DataError
-from .presentation import apply_presentation, load_presentation, replace_order
+from .presentation import replace_order
 from .quality import Quality, measure
 
 Order = dict[str, tuple[str, ...]]
@@ -202,9 +200,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         Variant(font, build_parser().parse_args(shlex.split(flags)))
         for font, flags in args.variant
     ]
+    chart, presentation = load_inputs(args.courses, args.layout)
     try:
-        presentation = load_presentation(args.layout)
-        chart = apply_presentation(load_chart(args.courses), presentation)
         text = args.layout.read_text(encoding="utf-8")
         replace_order(text, {})  # Reject an unwritable layout before searching.
         current, best = search(
@@ -215,7 +212,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             seed=args.seed,
             jobs=args.jobs,
         )
-    except (DataError, tomllib.TOMLDecodeError, RuntimeError) as error:
+    except (DataError, RuntimeError) as error:
         sys.exit(f"{args.layout}: {error}")
 
     for label, candidate in (("current", current), ("best", best)):

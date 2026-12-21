@@ -1,11 +1,16 @@
 """Tests for layout measurements and the course-order search helpers."""
 
+from contextlib import redirect_stdout
+import io
+from pathlib import Path
 import random
+import tempfile
 import unittest
+from unittest.mock import patch
 
 from flowchart.models import Chart, Course, Term
 from flowchart.quality import Quality, measure
-from flowchart.tune import Candidate, mutate, order_of, reorder, select
+from flowchart.tune import Candidate, main, mutate, order_of, reorder, select
 
 
 def chart_of(*ids: str) -> Chart:
@@ -114,6 +119,52 @@ class TestTuneHelpers(unittest.TestCase):
         broken = Candidate({"Fall": ("B",)}, (quality,), ("tangles 1 is over 0",))
         self.assertLess(broken.score, within.score)
         self.assertEqual(select([broken, within]), [within, broken])
+
+
+class TestTuneMain(unittest.TestCase):
+    COURSES = """
+[[group]]
+name = "CS"
+subjects = ["CS"]
+[[term]]
+name = "Fall"
+[[term.course]]
+code = "CS 1"
+title = "A"
+credits = 3
+[[term.course]]
+code = "CS 2"
+title = "B"
+credits = 3
+"""
+    LAYOUT = '[limits]\ntangles = 0\n\n[order]\n"Fall" = ["CS 1", "CS 2"]\n'
+
+    def run_main(self, courses: str, edited: str | None = None) -> tuple[str, str, str]:
+        """Run tune with a stubbed search; return output, exit message, and layout."""
+        quality = Quality(1, 0, 0, 9, 0, 0)
+        current = Candidate({"Fall": ("CS 1", "CS 2")}, (quality,), ("over",))
+        best = Candidate({"Fall": ("CS 2", "CS 1")}, (quality,))
+        with tempfile.TemporaryDirectory() as tmp:
+            course_path, layout_path = Path(tmp) / "c.toml", Path(tmp) / "l.toml"
+            course_path.write_text(courses, encoding="utf-8")
+            layout_path.write_text(self.LAYOUT, encoding="utf-8")
+
+            def search(*args: object, **kwargs: object) -> tuple:
+                if edited is not None:
+                    layout_path.write_text(edited, encoding="utf-8")
+                return current, best
+
+            out, message = io.StringIO(), ""
+            with patch("flowchart.tune.search", search), redirect_stdout(out):
+                try:
+                    main([str(course_path), str(layout_path), "--variant", "X", ""])
+                except SystemExit as error:
+                    message = str(error)
+            return out.getvalue(), message, layout_path.read_text(encoding="utf-8")
+
+    def test_names_the_course_file_when_it_is_invalid(self) -> None:
+        _, message, _ = self.run_main(self.COURSES.replace("3", '"x"'))
+        self.assertIn("c.toml: ", message)
 
 
 if __name__ == "__main__":

@@ -112,7 +112,10 @@ def render_chart(
     )
 
 
-def _load(courses: Path, layout: Path | None) -> tuple[Chart, Presentation]:
+def load_inputs(
+    courses: Path, layout: Path | None
+) -> tuple[Chart, Presentation]:
+    """Load a chart and its layout, exiting with the faulty file's name."""
     path = courses
     try:
         chart = load_chart(courses)
@@ -142,7 +145,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     courses = args.check or args.to_json or args.courses
     if courses is None:
         parser.error("COURSES.toml is required")
-    chart, presentation = _load(courses, args.layout)
+    chart, presentation = load_inputs(courses, args.layout)
     chart_name = courses.stem.removeprefix("courses_")
 
     if args.check is not None:
