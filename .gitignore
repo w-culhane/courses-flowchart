@@ -3,3 +3,5 @@
 *.pdf
 result
 result-*
+
+__pycache__/
