@@ -94,6 +94,29 @@ class TestLayoutAndDot(unittest.TestCase):
         self.assertNotIn('group="CS"', dot)
         self.assertIn('group="timeline (top)"', dot)
 
+    def test_legend_lists_only_line_types_in_use(self) -> None:
+        courses = tuple(
+            Course(code, "X", 3, (), (), (), (), 0, code) for code in ("A 1", "B 1")
+        )
+        chart = Chart(
+            (Group("A", ("A",), (), "#b3d5e8"), Group("B", ("B",), (), "white")),
+            (Term("Fall", courses),),
+        )
+        for edges, shown in (
+            ([], set()),
+            ([Edge("A 1", "B 1")], {"prerequisite"}),
+            ([Edge("A 1", "B 1", is_coreq=True)], {"corequisite"}),
+        ):
+            with self.subTest(shown):
+                dot = render_dot("sample", chart, edges)
+                found = {
+                    kind
+                    for kind in ("prerequisite", "corequisite")
+                    if f"{kind}</FONT>" in dot
+                }
+                self.assertEqual(found, shown)
+                self.assertNotIn("<TR></TR>", dot)
+
     def test_bundle_edges_creates_minimal_junctions_and_separates_types(self) -> None:
         c0 = Course("M 101", "Calc", 4, (), (), (), (), 0, "M 101")
         c1 = Course("CS 201", "A", 3, (), ("M 101",), (), (), 4, "CS 201")

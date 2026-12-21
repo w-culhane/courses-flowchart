@@ -115,29 +115,35 @@ def _legend_swatch(color: str) -> str:
     )
 
 
-def _render_legend(groups: tuple[Group, ...]) -> str:
+def _render_legend(groups: tuple[Group, ...], edges: Sequence[Edge]) -> str:
     """Render the legend as an HTML-like graph label below the chart.
 
     The sample box spans every row and the groups wrap across them, so every
-    part is a similar height and none is stretched.
+    part is a similar height and none is stretched. Only line types in use appear.
     """
-    arrows = [
-        (
+    arrows = []
+    if any(not edge.is_coreq for edge in edges):
+        arrows.append(
             f'<FONT COLOR="{EDGE_COLOR}">&#9472;&#9472;&#9472;&#9472;&#9472;&#9654;</FONT>'
             f' <FONT COLOR="{TEXT_COLOR}">prerequisite</FONT>'
-        ),
-        (
+        )
+    if any(edge.is_coreq for edge in edges):
+        arrows.append(
             f'<FONT COLOR="{EDGE_COLOR}">&#8211; &#8211; &#8211;&#9654;</FONT>'
             f' <FONT COLOR="{TEXT_COLOR}">corequisite</FONT>'
-        ),
-    ]
+        )
     # A single group needs no key.
     show_groups = len(groups) > 1
-    span = len(arrows)
+    span = 2 if show_groups or len(arrows) > 1 else 1
     sample = _box_table(("Code", "Instructor", "Credits"), "Title", "white", wrap=False)
     spacer = f'<TD ROWSPAN="{span}" WIDTH="24"></TD>'
-    rows = [[f'<TD ALIGN="LEFT" VALIGN="MIDDLE">{arrow}</TD>'] for arrow in arrows]
-    rows[0][:0] = [f'<TD ROWSPAN="{span}" VALIGN="MIDDLE">{sample}</TD>', spacer]
+    rows: list[list[str]] = [[] for _ in range(span)]
+    rows[0] += [f'<TD ROWSPAN="{span}" VALIGN="MIDDLE">{sample}</TD>', spacer]
+    height = span if len(arrows) == 1 else 1
+    for row, arrow in zip(rows, arrows):
+        row.append(
+            f'<TD ROWSPAN="{height}" ALIGN="LEFT" VALIGN="MIDDLE">{arrow}</TD>'
+        )
     if show_groups:
         rows[0].append(spacer)
         per_row = -(-len(groups) // span)
@@ -344,7 +350,7 @@ def render_dot(
     sections = [
         f"    ranksep={ranksep}; nodesep={nodesep}; rankdir=LR; splines=spline;"
         " outputorder=edgesfirst; mclimit=100;",
-        _render_legend(chart.groups) if include_legend else "",
+        _render_legend(chart.groups, edges) if include_legend else "",
         _render_term_timeline(chart.terms),
         _render_rank_groups(chart.terms, bus_nodes, chain_courses=chain_courses),
         _render_course_nodes(
