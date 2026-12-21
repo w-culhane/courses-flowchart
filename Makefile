@@ -30,7 +30,7 @@ json: $(JSONS)
 	dot $< -Tsvg:cairo $(DOTARGS) | python3 flowchart.py --style-svg > $@.tmp
 	mv $@.tmp $@
 
-JSON_PYARGS := --compact --char-aspect 0.60 --cell-padding 5 --max-title-width 21 --ranksep 0.36 --nodesep 0.25 --no-legend
+JSON_PYARGS := --compact --char-aspect 0.60 --cell-padding 4 --max-title-width 21 --ranksep 0.30 --nodesep 0.25 --no-legend
 
 %.json: %.json.gv %.toml flowchart.py
 	dot $< -Tjson $(JSON_DOTARGS) | python3 flowchart.py $(JSON_PYARGS) --to-json $*.toml > $@.tmp

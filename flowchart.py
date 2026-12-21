@@ -456,12 +456,11 @@ def _box_table(
     is given that extra width so the other two fit their text.
     """
     code, instructor, credits = header
-    code_fs = 12 if compact else CODE_FONT_SIZE
-    title_fs = 12 if compact else TITLE_FONT_SIZE
-    meta_fs = 11 if compact else META_FONT_SIZE
-    eff_header = (code, "" if compact else instructor, credits)
+    code_fs = 11 if compact else CODE_FONT_SIZE
+    title_fs = 11 if compact else TITLE_FONT_SIZE
+    meta_fs = 10 if compact else META_FONT_SIZE
     title_lines, instr_w, extra = _course_title_lines(
-        eff_header,
+        header,
         title,
         wrap=wrap,
         char_aspect=char_aspect,
@@ -472,23 +471,6 @@ def _box_table(
         meta_font_size=meta_fs,
     )
     title_html = "<BR/>".join(html.escape(line) for line in title_lines)
-
-    if compact:
-        return (
-            f'<TABLE BORDER="1" COLOR="{BORDER_COLOR}" CELLBORDER="0" COLUMNS="*"'
-            f' ROWS="*" CELLSPACING="0" CELLPADDING="{cell_padding}" BGCOLOR="{color}">'
-            "<TR>"
-            f'<TD><FONT POINT-SIZE="{code_fs}" COLOR="{TEXT_COLOR}">'
-            f"<B>{html.escape(code)}</B></FONT></TD>"
-            f'<TD><FONT POINT-SIZE="{meta_fs}" COLOR="{MUTED_TEXT_COLOR}">'
-            f"{html.escape(credits)} cr</FONT></TD>"
-            "</TR>"
-            f'<TR><TD COLSPAN="2"><FONT POINT-SIZE="{title_fs}" COLOR="{TEXT_COLOR}">'
-            f"{title_html}</FONT></TD></TR>"
-            f'<TR><TD COLSPAN="2"><FONT POINT-SIZE="10" COLOR="{MUTED_TEXT_COLOR}">'
-            f"{html.escape(instructor)}</FONT></TD></TR>"
-            "</TABLE>"
-        )
 
     width = f' WIDTH="{round(instr_w + extra)}"' if extra > 0 else ""
     return (
@@ -741,7 +723,7 @@ def render_dot(
     return f"digraph {dot_quote(graph_name)} {{\n{body}\n}}\n"
 
 
-JSON_CANVAS_PAD = 12.0
+JSON_CANVAS_PAD = 8.0
 
 
 def _spline_path_d(
@@ -847,11 +829,7 @@ def build_layout_json(
             obj = by_name[course.node_id]
             gx0, gy0, gx1, gy1 = _node_rect(obj)
             group = chart.group_of(course)
-            header = (
-                course.code,
-                "" if compact else course.instructor_label,
-                f"{course.credits} cr" if compact else str(course.credits),
-            )
+            header = (course.code, course.instructor_label, str(course.credits))
             title_lines, _, _ = _course_title_lines(
                 header,
                 course.title,
@@ -859,9 +837,9 @@ def build_layout_json(
                 char_aspect=char_aspect,
                 cell_padding=cell_padding,
                 max_title_width=max_title_width,
-                code_font_size=12 if compact else CODE_FONT_SIZE,
-                title_font_size=12 if compact else TITLE_FONT_SIZE,
-                meta_font_size=11 if compact else META_FONT_SIZE,
+                code_font_size=11 if compact else CODE_FONT_SIZE,
+                title_font_size=11 if compact else TITLE_FONT_SIZE,
+                meta_font_size=10 if compact else META_FONT_SIZE,
             )
             courses_out.append(
                 {
