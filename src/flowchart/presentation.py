@@ -7,11 +7,19 @@ import tomllib
 
 from .models import Chart, DataError
 
+LIMIT_NAMES = ("crossings", "tangles", "detour", "clearance")
+ORDER_HEADER = "[order]\n"
+
 
 @dataclass(frozen=True)
 class Presentation:
     colors: Mapping[str, str] = field(default_factory=dict)
+    limits: Mapping[str, float] = field(default_factory=dict)
     order: Mapping[str, Sequence[str]] = field(default_factory=dict)
+
+
+def _is_number(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
 def _is_texts(value: object) -> bool:
@@ -24,6 +32,7 @@ def load_presentation(path: Path) -> Presentation:
         data = tomllib.load(file)
     checks = {
         "colors": (lambda v: isinstance(v, str), "a string"),
+        "limits": (_is_number, "a number"),
         "order": (_is_texts, "a list of strings"),
     }
     for table, values in data.items():
@@ -33,6 +42,8 @@ def load_presentation(path: Path) -> Presentation:
             raise DataError(f"{table} must be a table")
         is_valid, description = checks[table]
         for key, value in values.items():
+            if table == "limits" and key not in LIMIT_NAMES:
+                raise DataError(f"limits: unknown limit {key}")
             if not is_valid(value):
                 raise DataError(f"{table}: {key} must be {description}")
     return Presentation(**data)
@@ -69,3 +80,20 @@ def apply_presentation(chart: Chart, presentation: Presentation) -> Chart:
         for group in chart.groups
     )
     return Chart(groups, tuple(terms))
+
+
+def _toml_quote(text: str) -> str:
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def replace_order(text: str, order: Mapping[str, Sequence[str]]) -> str:
+    """Rewrite the trailing [order] table of a layout file, keeping the rest."""
+    head, header, tail = text.partition(ORDER_HEADER)
+    if not header or any(line.startswith("[") for line in tail.splitlines()):
+        raise DataError("[order] must be the last table in the layout file")
+    lines = []
+    for term_name, node_ids in order.items():
+        lines.append(f"{_toml_quote(term_name)} = [")
+        lines.extend(f"    {_toml_quote(node_id)}," for node_id in node_ids)
+        lines.append("]")
+    return head + header + "\n".join(lines) + "\n"

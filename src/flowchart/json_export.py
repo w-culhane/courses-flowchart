@@ -52,7 +52,7 @@ def _polygon_points(
     )
 
 
-def _node_rect(obj: dict) -> tuple[float, float, float, float]:
+def node_rect(obj: dict) -> tuple[float, float, float, float]:
     """Return (gx0, gy0, gx1, gy1) in Graphviz coordinates for a layout node."""
     for op in obj.get("_ldraw_", []):
         if op.get("op") in ("P", "p") and op.get("points"):
@@ -103,7 +103,7 @@ def build_layout_json(
             node_name = term_label_id(term, position)
             term_node_names.add(node_name)
             obj = by_name[node_name]
-            gx0, gy0, gx1, gy1 = _node_rect(obj)
+            gx0, gy0, gx1, gy1 = node_rect(obj)
             headers.append(
                 {
                     "position": position,
@@ -127,7 +127,7 @@ def build_layout_json(
     for term in chart.terms:
         for course in term.courses:
             obj = by_name[course.node_id]
-            gx0, gy0, gx1, gy1 = _node_rect(obj)
+            gx0, gy0, gx1, gy1 = node_rect(obj)
             group = chart.group_of(course)
             header = (course.code, course.instructor_label, str(course.credits))
             title_lines, _, _ = course_title_lines(

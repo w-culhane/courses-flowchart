@@ -4,8 +4,15 @@
 [colors]
 "Other" = "white"
 
+# "make check-layout" fails when either rendering of the chart breaks a limit.
+[limits]
+crossings = 0
+tangles = 0
+detour = 0.05
+clearance = 10
+
 # Courses from top to bottom in each term, as a strong hint to Graphviz. Courses
-# not listed go last.
+# not listed go last. "make tune" rewrites this table, which must stay last.
 [order]
 "Fall 2025" = [
     "ECE 600",

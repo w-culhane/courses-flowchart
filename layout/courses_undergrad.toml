@@ -4,8 +4,15 @@
 [colors]
 "Honors and electives" = "white"
 
+# "make check-layout" fails when either rendering of the chart breaks a limit.
+[limits]
+crossings = 42
+tangles = 0
+detour = 1.0
+clearance = 6.5
+
 # Courses from top to bottom in each term, as a strong hint to Graphviz. Courses
-# not listed go last.
+# not listed go last. "make tune" rewrites this table, which must stay last.
 [order]
 "Fall 2019" = [
     "M 181Q",

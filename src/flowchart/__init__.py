@@ -40,7 +40,13 @@ Presentation lives in a separate, optional layout file:
     [colors]                # Any Graphviz color; others follow the palette.
     "Other" = "white"
 
-    [order]                 # Top to bottom; as a hint.
+    [limits]                # Enforced by "make check-layout".
+    crossings = 45          # Most times lines may cross.
+    tangles = 0             # Most needless crossings.
+    detour = 0.9            # Most summed extra line length.
+    clearance = 5           # Least points between a line and another box.
+
+    [order]                 # Top to bottom; rewritten by "make tune".
     "Fall 2022" = ["ECHM 328", "ECHM 411R"]
 
 Order is a strong hint that Graphviz may bend; unlisted courses go last.

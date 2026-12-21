@@ -46,7 +46,7 @@
 
           checkPhase = ''
             runHook preCheck
-            make test
+            make test check-layout
             runHook postCheck
           '';
 

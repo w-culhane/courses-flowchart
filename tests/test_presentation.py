@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import tempfile
+import tomllib
 import unittest
 
 from flowchart.loader import load_chart
@@ -10,6 +11,7 @@ from flowchart.presentation import (
     Presentation,
     apply_presentation,
     load_presentation,
+    replace_order,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -27,7 +29,7 @@ class TestPresentation(unittest.TestCase):
     def test_reorders_and_recolors_with_unlisted_courses_last(self) -> None:
         chart = apply_presentation(
             sample_chart(),
-            Presentation({"CS": "white"}, {"Fall": ["CS 300", "CS 200"]}),
+            Presentation({"CS": "white"}, {}, {"Fall": ["CS 300", "CS 200"]}),
         )
         codes = [course.code for course in chart.terms[0].courses]
         self.assertEqual(codes, ["CS 300", "CS 200", "CS 100"])
@@ -47,7 +49,8 @@ class TestPresentation(unittest.TestCase):
         for text, message in (
             ("[oops]\n", "unknown table oops"),
             ("order = 3\n", "order must be a table"),
-            ("[colors]\nCS = 1\n", "must be a string"),
+            ("[limits]\nspeed = 1\n", "unknown limit speed"),
+            ("[limits]\ncrossings = true\n", "must be a number"),
             ('[order]\nFall = "CS 100"\n', "must be a list of strings"),
         ):
             with tempfile.TemporaryDirectory() as tmp:
@@ -55,6 +58,16 @@ class TestPresentation(unittest.TestCase):
                 path.write_text(text, encoding="utf-8")
                 with self.subTest(text), self.assertRaisesRegex(DataError, message):
                     load_presentation(path)
+
+    def test_replace_order_keeps_other_settings(self) -> None:
+        text = '# Note\n[limits]\ntangles = 0\n\n[order]\n"Fall" = ["CS 100"]\n'
+        updated = replace_order(text, {"Fall": ("CS 200", "CS 100")})
+        self.assertTrue(updated.startswith("# Note\n[limits]\ntangles = 0\n"))
+        self.assertEqual(
+            tomllib.loads(updated)["order"], {"Fall": ["CS 200", "CS 100"]}
+        )
+        with self.assertRaisesRegex(DataError, "last table"):
+            replace_order("[order]\n[limits]\n", {})
 
     def test_repository_layouts_match_their_data(self) -> None:
         for data_path in (ROOT / "data").glob("courses_*.toml"):

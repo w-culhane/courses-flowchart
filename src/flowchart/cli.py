@@ -11,7 +11,8 @@ from .dot import render_dot
 from .json_export import build_layout_json
 from .loader import load_chart, resolve_edges
 from .models import Chart, DataError
-from .presentation import apply_presentation, load_presentation
+from .presentation import Presentation, apply_presentation, load_presentation
+from .quality import measure
 from .svg import style_svg
 from .theme import CELL_PADDING, CHAR_ASPECT, MAX_TITLE_WIDTH
 
@@ -73,24 +74,54 @@ def build_parser() -> argparse.ArgumentParser:
         help="Read Graphviz -Tjson from stdin and write clean layout JSON.",
     )
     parser.add_argument(
+        "--check",
+        type=Path,
+        metavar="COURSES.toml",
+        help="Read Graphviz -Tjson from stdin and fail if it breaks a layout limit.",
+    )
+    parser.add_argument(
         "--layout",
         type=Path,
         metavar="LAYOUT.toml",
-        help="Presentation settings: group colors and course order.",
+        help="Presentation settings: group colors, course order, and limits.",
     )
     parser.add_argument("courses", nargs="?", type=Path, help="Path to COURSES.toml")
     return parser
 
 
-def _load(courses: Path, layout: Path | None) -> Chart:
+def render_chart(
+    chart: Chart,
+    graph_name: str,
+    args: argparse.Namespace,
+    *,
+    chain_courses: bool = True,
+) -> str:
+    """Render a chart as DOT with parsed command-line options."""
+    return render_dot(
+        graph_name,
+        chart,
+        resolve_edges(chart.terms),
+        char_aspect=args.char_aspect,
+        cell_padding=args.cell_padding,
+        max_title_width=args.max_title_width,
+        ranksep=args.ranksep,
+        nodesep=args.nodesep,
+        include_legend=not args.no_legend,
+        compact=args.compact,
+        chain_courses=chain_courses,
+    )
+
+
+def _load(courses: Path, layout: Path | None) -> tuple[Chart, Presentation]:
     path = courses
     try:
         chart = load_chart(courses)
         resolve_edges(chart.terms)
         if layout is None:
-            return chart
+            return chart, Presentation()
         path = layout
-        return apply_presentation(chart, load_presentation(layout))
+        presentation = load_presentation(layout)
+        return apply_presentation(chart, presentation), presentation
     except (DataError, tomllib.TOMLDecodeError) as error:
         sys.exit(f"{path}: {error}")
 
@@ -103,11 +134,23 @@ def main(argv: Sequence[str] | None = None) -> None:
         sys.stdout.write(style_svg(sys.stdin.read()))
         return
 
-    courses = args.to_json or args.courses
+    courses = args.check or args.to_json or args.courses
     if courses is None:
         parser.error("COURSES.toml is required")
-    chart = _load(courses, args.layout)
+    chart, presentation = _load(courses, args.layout)
     chart_name = courses.stem.removeprefix("courses_")
+
+    if args.check is not None:
+        quality = measure(chart, json.load(sys.stdin))
+        print(f"{chart_name}: {quality}")
+        problems = quality.violations(presentation.limits)
+        if problems:
+            sys.exit(
+                f"{chart_name}: {'; '.join(problems)}\n"
+                f"Run 'make tune NAME={courses.stem}' to look for a better course"
+                f" order, or adjust the limits in {args.layout}."
+            )
+        return
 
     if args.to_json is not None:
         payload = build_layout_json(
@@ -123,17 +166,4 @@ def main(argv: Sequence[str] | None = None) -> None:
         sys.stdout.write("\n")
         return
 
-    sys.stdout.write(
-        render_dot(
-            chart_name,
-            chart,
-            resolve_edges(chart.terms),
-            char_aspect=args.char_aspect,
-            cell_padding=args.cell_padding,
-            max_title_width=args.max_title_width,
-            ranksep=args.ranksep,
-            nodesep=args.nodesep,
-            include_legend=not args.no_legend,
-            compact=args.compact,
-        )
-    )
+    sys.stdout.write(render_chart(chart, chart_name, args))

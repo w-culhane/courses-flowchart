@@ -1,4 +1,4 @@
-.PHONY: all clean pdf svg json test
+.PHONY: all clean pdf svg json test check-layout tune
 
 FONT := Iosevka Curly Slab
 JSON_FONT := Liberation Mono
@@ -34,6 +34,21 @@ pdf: $(PDFS)
 svg: $(SVGS)
 
 json: $(JSONS)
+
+check-layout: $(NAMES:%=check-layout-%) $(NAMES:%=check-layout-json-%)
+
+check-layout-json-%: $(BUILD_DIR)/%.json.gv
+	dot $< -Tjson $(JSON_DOTARGS) | $(FLOWCHART) --layout $(LAYOUT_DIR)/$*.toml --check $(DATA_DIR)/$*.toml
+
+check-layout-%: $(BUILD_DIR)/%.gv
+	dot $< -Tjson $(DOTARGS) | $(FLOWCHART) --layout $(LAYOUT_DIR)/$*.toml --check $(DATA_DIR)/$*.toml
+
+# Search for a better course order, e.g. make tune NAME=courses_grad SECONDS=120
+NAME := courses_undergrad
+SECONDS := 60
+tune:
+	$(PYTHON) -m flowchart.tune $(DATA_DIR)/$(NAME).toml $(LAYOUT_DIR)/$(NAME).toml \
+		--seconds $(SECONDS) --variant "$(FONT)" "" --variant "$(JSON_FONT)" "$(JSON_PYARGS)"
 
 test:
 	$(PYTHON) -m unittest discover -s tests -v

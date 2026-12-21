@@ -204,7 +204,10 @@ def _render_term_timeline(terms: Sequence[Term]) -> str:
 
 
 def _render_rank_groups(
-    terms: Sequence[Term], bus_nodes: Sequence[BusNode] = ()
+    terms: Sequence[Term],
+    bus_nodes: Sequence[BusNode] = (),
+    *,
+    chain_courses: bool = True,
 ) -> str:
     if not terms:
         return ""
@@ -234,7 +237,9 @@ def _render_rank_groups(
         top = term_label_id(term, "top")
         ends = [term_label_id(term, "bottom")] if dual else []
         course_ids = [course.node_id for course in term.courses]
-        free_ids = bus_by_term.get(term_index, ())
+        free_ids = [*bus_by_term.get(term_index, ())]
+        if not chain_courses:
+            course_ids, free_ids = [], course_ids + free_ids
         chains = [[top, *course_ids, *ends]]
         chains += [[top, node_id, *ends] for node_id in free_ids]
         for chain in chains:
@@ -328,15 +333,20 @@ def render_dot(
     nodesep: float = 0.32,
     include_legend: bool = True,
     compact: bool = False,
+    chain_courses: bool = True,
 ) -> str:
-    """Render the validated course graph in Graphviz DOT format."""
+    """Render the validated course graph in Graphviz DOT format.
+
+    Courses are steered toward their order within each term unless
+    chain_courses is false, which leaves the order to Graphviz.
+    """
     bus_nodes, routed_edges = bundle_edges(chart, edges)
     sections = [
         f"    ranksep={ranksep}; nodesep={nodesep}; rankdir=LR; splines=spline;"
         " outputorder=edgesfirst; mclimit=100;",
         _render_legend(chart.groups) if include_legend else "",
         _render_term_timeline(chart.terms),
-        _render_rank_groups(chart.terms, bus_nodes),
+        _render_rank_groups(chart.terms, bus_nodes, chain_courses=chain_courses),
         _render_course_nodes(
             chart,
             char_aspect=char_aspect,
