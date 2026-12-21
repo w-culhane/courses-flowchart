@@ -87,12 +87,21 @@ class TestPresentation(unittest.TestCase):
             with self.subTest(key), self.assertRaisesRegex(DataError, "not a requisite"):
                 apply_presentation(self.linked_chart(), Presentation(weights={key: 6}))
 
+    def test_entries_apply_to_standard_charts_only(self) -> None:
+        chart = apply_presentation(
+            self.linked_chart(), Presentation(entries={"A 1 -> A 2": "top"})
+        )
+        edges = resolve_edges(chart.terms)
+        self.assertIn('"A 1" -> "A 2" [headport=n];', render_dot("s", chart, edges))
+        self.assertNotIn("headport", render_dot("s", chart, edges, compact=True))
+
     def test_malformed_files_are_rejected(self) -> None:
         for text, message in (
             ("[oops]\n", "unknown table oops"),
             ("order = 3\n", "order must be a table"),
             ('[colors]\nCS = "lightyellow"\n', "must be .white. or"),
             ('[weights]\n"A -> B" = 0\n', "must be a positive whole number"),
+            ('[entries]\n"A -> B" = "up"\n', "must be top, right, bottom, or left"),
             ("[limits]\nspeed = 1\n", "unknown limit speed"),
             ("[limits]\ncrossings = true\n", "must be a number"),
             ('[order]\nFall = "CS 100"\n', "must be a list of strings"),

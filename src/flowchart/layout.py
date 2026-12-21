@@ -134,6 +134,7 @@ class RoutedEdge:
     is_coreq: bool = False
     is_trunk: bool = False
     weight: int = 1
+    entry: str | None = None  # Side of the target box to end at.
 
 
 def bundle_edges(
@@ -146,7 +147,7 @@ def bundle_edges(
     junctions and inline beads. Multi-target fan-outs into the same term are
     placed two ranks ahead of their targets so sibling branches have runway to
     separate cleanly instead of crowding through a single inter-rank gap. Weights
-    set on the chart override the final stretch into the target.
+    and entries set on the chart apply to the final stretch into the target.
     """
     by_id: dict[str, Course] = {
         course.node_id: course for term in chart.terms for course in term.courses
@@ -246,7 +247,11 @@ def bundle_edges(
     sources = {bus.node_id: bus.source_id for bus in bus_nodes}
     links = [(sources.get(e.source_id, e.source_id), e.target_id) for e in routed]
     routed = [
-        replace(edge, weight=chart.weights.get(link, edge.weight))
+        replace(
+            edge,
+            weight=chart.weights.get(link, edge.weight),
+            entry=chart.entries.get(link),
+        )
         for link, edge in zip(links, routed)
     ]
     return bus_nodes, routed

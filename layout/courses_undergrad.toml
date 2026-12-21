@@ -16,6 +16,12 @@ clearance = 6.5
 [weights]
 "EELE 317 -> EELE 488R" = 6  # Keeps senior design beside the other EELE courses.
 
+# Side of the target box where a line ends: top, right, bottom, or left. Compact
+# charts ignore these. Here they keep the lines into ECHM 321 from overlapping.
+[entries]
+"M 274 -> ECHM 321" = "top"
+"ECHM 201 -> ECHM 321" = "left"
+
 # Courses from top to bottom in each term, as a strong hint to Graphviz. Courses
 # not listed go last. "make tune" rewrites this table, which must stay last.
 [order]

@@ -54,6 +54,9 @@ Presentation lives in a separate, optional layout file:
     [weights]               # Pull linked courses level; most links are 1 to 3.
     "ECHM 328 -> ECHM 411R" = 6
 
+    [entries]               # Side of the target box where a line ends: top, right,
+    "EGEN 310R -> ECHM 411R" = "top"    # bottom, or left. Not for compact charts.
+
     [order]                 # Top to bottom; rewritten by "make tune".
     "Fall 2022" = ["ECHM 328", "ECHM 411R"]
 

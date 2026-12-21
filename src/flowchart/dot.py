@@ -27,6 +27,9 @@ from .theme import (
 )
 
 
+ENTRY_PORTS = {"top": "n", "right": "e", "bottom": "s", "left": "w"}
+
+
 def dot_quote(text: str) -> str:
     escaped = text.replace("\\", "\\\\").replace('"', '\\"')
     return f'"{escaped}"'
@@ -307,7 +310,12 @@ def _render_course_nodes(
     return "\n\n".join(term_blocks)
 
 
-def _render_edges(edges: Sequence[RoutedEdge], line_colors: Mapping[str, str]) -> str:
+def _render_edges(
+    edges: Sequence[RoutedEdge],
+    line_colors: Mapping[str, str],
+    *,
+    pin_entries: bool = True,
+) -> str:
     lines = [
         "    // Prerequisites (solid) and corequisites (dashed)",
         f'    edge [color="{EDGE_COLOR}", penwidth=1.4, arrowsize=0.75];',
@@ -323,6 +331,8 @@ def _render_edges(edges: Sequence[RoutedEdge], line_colors: Mapping[str, str]) -
             attrs.append("arrowhead=none")
         if edge.weight != 1:
             attrs.append(f"weight={edge.weight}")
+        if pin_entries and edge.entry is not None:
+            attrs.append(f"headport={ENTRY_PORTS[edge.entry]}")
         attr_str = f" [{', '.join(attrs)}]" if attrs else ""
         lines.append(
             f"    {dot_quote(edge.source_id)} -> {dot_quote(edge.target_id)}{attr_str};"
@@ -361,7 +371,8 @@ def render_dot(
     """Render the validated course graph in Graphviz DOT format.
 
     Courses are steered toward their order within each term unless
-    chain_courses is false, which leaves the order to Graphviz.
+    chain_courses is false, which leaves the order to Graphviz. Compact charts
+    ignore entry sides, which are chosen for the standard box sizes.
     """
     bus_nodes, routed_edges = bundle_edges(chart, edges)
     line_colors = _line_colors(chart, bus_nodes)
@@ -379,7 +390,7 @@ def render_dot(
             compact=compact,
         ),
         _render_bus_nodes(bus_nodes, line_colors),
-        _render_edges(routed_edges, line_colors),
+        _render_edges(routed_edges, line_colors, pin_entries=not compact),
         _render_isolated_group_edges(chart, edges),
     ]
     body = "\n\n".join(section for section in sections if section)

@@ -11,6 +11,7 @@ from .models import Chart, DataError, Group
 from .theme import DARK_PALETTE
 
 LIMIT_NAMES = ("crossings", "tangles", "detour", "clearance")
+ENTRY_SIDES = ("top", "right", "bottom", "left")
 ORDER_HEADER = "[order]\n"
 HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}")
 
@@ -22,6 +23,7 @@ class Presentation:
     order: Mapping[str, Sequence[str]] = field(default_factory=dict)
     dark_colors: Mapping[str, str] = field(default_factory=dict)
     weights: Mapping[str, int] = field(default_factory=dict)
+    entries: Mapping[str, str] = field(default_factory=dict)
 
 
 def _is_number(value: object) -> bool:
@@ -49,6 +51,7 @@ def load_presentation(path: Path) -> Presentation:
         "dark_colors": (_is_hex, '"#rrggbb"'),
         "limits": (_is_number, "a number"),
         "weights": (_is_weight, "a positive whole number"),
+        "entries": (lambda v: v in ENTRY_SIDES, "top, right, bottom, or left"),
         "order": (_is_texts, "a list of strings"),
     }
     for table, values in data.items():
@@ -140,6 +143,7 @@ def apply_presentation(chart: Chart, presentation: Presentation) -> Chart:
         groups,
         tuple(terms),
         weights=_resolve_links(chart, "weights", presentation.weights),
+        entries=_resolve_links(chart, "entries", presentation.entries),
     )
 
 
