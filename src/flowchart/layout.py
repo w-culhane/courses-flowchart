@@ -127,8 +127,10 @@ def bundle_edges(
     """Bundle multi-term fan-out edges sharing a source, type, and target subject.
 
     Creates trunk-and-branch junction nodes only where at least two outgoing
-    branches split, avoiding redundant inline beads. Unbundled multi-term edges
-    receive higher weight so Graphviz keeps long paths straight.
+    branches split and the trunk spans at least two ranks, avoiding short stub
+    junctions and inline beads. Multi-target fan-outs into the same term are
+    placed two ranks ahead of their targets so sibling branches have runway to
+    separate cleanly instead of crowding through a single inter-rank gap.
     """
     by_id: dict[str, Course] = {
         course.node_id: course for term in chart.terms for course in term.courses
@@ -190,7 +192,21 @@ def bundle_edges(
                 )
                 continue
 
-            junction_term = target_term - 1
+            runway = 2 if len(targets) >= 2 else 1
+            junction_term = target_term - runway
+            if junction_term - prev_term < 2:
+                for edge in targets:
+                    weight = 3 if target_term - prev_term >= 2 else 1
+                    routed.append(
+                        RoutedEdge(
+                            prev_id,
+                            edge.target_id,
+                            is_coreq=is_coreq,
+                            weight=weight,
+                        )
+                    )
+                continue
+
             junction_id = f"{BUS_NODE_PREFIX}{bus_tag}:r{junction_term}"
             bus_nodes.append(BusNode(junction_id, junction_term))
             routed.append(
@@ -199,8 +215,14 @@ def bundle_edges(
                 )
             )
             for edge in targets:
+                weight = 3 if target_term - junction_term >= 2 else 1
                 routed.append(
-                    RoutedEdge(junction_id, edge.target_id, is_coreq=is_coreq)
+                    RoutedEdge(
+                        junction_id,
+                        edge.target_id,
+                        is_coreq=is_coreq,
+                        weight=weight,
+                    )
                 )
             prev_id = junction_id
             prev_term = junction_term

@@ -333,7 +333,7 @@ def render_dot(
     """Render the validated course graph in Graphviz DOT format."""
     bus_nodes, routed_edges = bundle_edges(chart, edges)
     sections = [
-        f"    ranksep={ranksep}; nodesep={nodesep}; rankdir=LR; splines=polyline;"
+        f"    ranksep={ranksep}; nodesep={nodesep}; rankdir=LR; splines=spline;"
         " outputorder=edgesfirst; mclimit=100;",
         _render_legend(chart.groups) if include_legend else "",
         _render_term_timeline(chart.terms),
