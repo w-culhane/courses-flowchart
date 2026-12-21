@@ -124,6 +124,7 @@ BUS_NODE_PREFIX = "__bus:"
 class BusNode:
     node_id: str
     term_index: int
+    source_id: str
 
 
 @dataclass(frozen=True)
@@ -222,7 +223,7 @@ def bundle_edges(
                 continue
 
             junction_id = f"{BUS_NODE_PREFIX}{bus_tag}:r{junction_term}"
-            bus_nodes.append(BusNode(junction_id, junction_term))
+            bus_nodes.append(BusNode(junction_id, junction_term, source_id))
             routed.append(
                 RoutedEdge(
                     prev_id, junction_id, is_coreq=is_coreq, is_trunk=True, weight=6

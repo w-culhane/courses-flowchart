@@ -1,6 +1,6 @@
 """Graphviz DOT rendering for course flowcharts."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 import html
 
 from .layout import (
@@ -19,6 +19,7 @@ from .theme import (
     CELL_PADDING,
     CHAR_ASPECT,
     EDGE_COLOR,
+    LINE_PALETTE,
     MAX_TITLE_WIDTH,
     MUTED_TEXT_COLOR,
     TEXT_COLOR,
@@ -255,15 +256,28 @@ def _render_rank_groups(
     return "\n".join(lines)
 
 
-def _render_bus_nodes(bus_nodes: Sequence[BusNode]) -> str:
+def _line_colors(chart: Chart, bus_nodes: Sequence[BusNode]) -> dict[str, str]:
+    """Map each line's starting node to its color, set by the source course's group."""
+    colors = {
+        course.node_id: LINE_PALETTE.get(chart.color_of(course), (EDGE_COLOR,))[0]
+        for term in chart.terms
+        for course in term.courses
+    }
+    return colors | {bus.node_id: colors[bus.source_id] for bus in bus_nodes}
+
+
+def _render_bus_nodes(
+    bus_nodes: Sequence[BusNode], line_colors: Mapping[str, str]
+) -> str:
     if not bus_nodes:
         return ""
     lines = ["    // Edge-bundling branch junctions"]
-    attrs = (
-        f'shape=point, label="", width=0.08, height=0.08,'
-        f' color="{EDGE_COLOR}", fillcolor="{EDGE_COLOR}"'
-    )
     for bus_node in bus_nodes:
+        color = line_colors[bus_node.node_id]
+        attrs = (
+            'shape=point, label="", width=0.08, height=0.08,'
+            f' color="{color}", fillcolor="{color}"'
+        )
         lines.append(f"    {dot_quote(bus_node.node_id)} [{attrs}];")
     return "\n".join(lines)
 
@@ -293,13 +307,16 @@ def _render_course_nodes(
     return "\n\n".join(term_blocks)
 
 
-def _render_edges(edges: Sequence[RoutedEdge]) -> str:
+def _render_edges(edges: Sequence[RoutedEdge], line_colors: Mapping[str, str]) -> str:
     lines = [
         "    // Prerequisites (solid) and corequisites (dashed)",
-        f'    edge [color="{EDGE_COLOR}", penwidth=1.1, arrowsize=0.75];',
+        f'    edge [color="{EDGE_COLOR}", penwidth=1.4, arrowsize=0.75];',
     ]
     for edge in edges:
         attrs: list[str] = []
+        color = line_colors[edge.source_id]
+        if color != EDGE_COLOR:
+            attrs.append(f'color="{color}"')
         if edge.is_coreq:
             attrs.append("style=dashed")
         if edge.is_trunk:
@@ -347,6 +364,7 @@ def render_dot(
     chain_courses is false, which leaves the order to Graphviz.
     """
     bus_nodes, routed_edges = bundle_edges(chart, edges)
+    line_colors = _line_colors(chart, bus_nodes)
     sections = [
         f"    ranksep={ranksep}; nodesep={nodesep}; rankdir=LR; splines=spline;"
         " outputorder=edgesfirst; mclimit=100;",
@@ -360,8 +378,8 @@ def render_dot(
             max_title_width=max_title_width,
             compact=compact,
         ),
-        _render_bus_nodes(bus_nodes),
-        _render_edges(routed_edges),
+        _render_bus_nodes(bus_nodes, line_colors),
+        _render_edges(routed_edges, line_colors),
         _render_isolated_group_edges(chart, edges),
     ]
     body = "\n\n".join(section for section in sections if section)

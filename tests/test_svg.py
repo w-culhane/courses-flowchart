@@ -3,7 +3,7 @@
 import unittest
 
 from flowchart.svg import _cairo_rgb, style_svg
-from flowchart.theme import DARK_PALETTE
+from flowchart.theme import DARK_PALETTE, LINE_PALETTE, PALETTE
 
 
 class TestSvgStyling(unittest.TestCase):
@@ -31,6 +31,15 @@ class TestSvgStyling(unittest.TestCase):
         styled = style_svg("<svg><g/></svg>")
         self.assertLess(styled.index('<rect class="flowchart-page"'), styled.index("<g/>"))
         self.assertIn(".flowchart-page { fill: #0e0e0e; }", styled)
+
+    def test_lines_have_dark_colors(self) -> None:
+        self.assertEqual(set(LINE_PALETTE), set(PALETTE))
+        styled = style_svg("<svg></svg>")
+        for light, dark in LINE_PALETTE.values():
+            for attr in ("stroke", "fill"):
+                self.assertIn(
+                    f'path[{attr}="{_cairo_rgb(light)}"] {{ {attr}: {dark}; }}', styled
+                )
 
     def test_input_without_svg_is_rejected(self) -> None:
         with self.assertRaisesRegex(ValueError, "no <svg>"):

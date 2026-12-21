@@ -23,7 +23,7 @@ class TestCli(unittest.TestCase):
             main([str(DATA_DIR / "courses_grad.toml")])
         output = buf.getvalue()
         self.assertTrue(output.startswith('digraph "grad" {\n'))
-        self.assertIn('"ECE 563" -> "ECE 721";', output)
+        self.assertIn('"ECE 563" -> "ECE 721" [color="#0072b2"];', output)
 
     def test_style_svg_reads_stdin(self) -> None:
         out = io.StringIO()

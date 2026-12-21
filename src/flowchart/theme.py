@@ -24,6 +24,18 @@ DARK_PALETTE = {
     "#cce9f8": "#18384a",  # sky blue
 }
 
+# Line colors by light fill, as (light mode, dark mode). Other fills use EDGE_COLOR.
+LINE_PALETTE = {
+    "#b3d5e8": ("#0072b2", "#6cb4e4"),  # blue
+    "#fae2b3": ("#c65a00", "#ee9a4d"),  # orange
+    "#b3e2d5": ("#00805f", "#4fc3a1"),  # bluish green
+    "#f0d7e5": ("#a8487f", "#dd8fbd"),  # reddish purple
+    "#fbf7c6": ("#7f7a35", "#c4bd72"),  # yellow
+    "#e0e0e0": ("#6b6b6b", "#b0b0b0"),  # gray
+    "#f3cfb3": ("#a02c1c", "#f0806a"),  # vermillion
+    "#cce9f8": ("#2580b0", "#9ad4f5"),  # sky blue
+}
+
 # White fills, including the page itself, turn this color on dark backgrounds.
 DARK_CANVAS = "#0e0e0e"
 

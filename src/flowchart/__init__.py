@@ -54,6 +54,9 @@ Presentation lives in a separate, optional layout file:
     [order]                 # Top to bottom; rewritten by "make tune".
     "Fall 2022" = ["ECHM 328", "ECHM 411R"]
 
+Lines take a darker shade of the color of the course they start from; those from
+white or custom-colored groups are gray.
+
 Order is a strong hint that Graphviz may bend; unlisted courses go last.
 """
 

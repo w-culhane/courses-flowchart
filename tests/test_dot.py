@@ -90,8 +90,8 @@ class TestLayoutAndDot(unittest.TestCase):
         self.assertIn("labelloc=b;", dot)
         self.assertIn("CS</FONT>", dot)
         self.assertIn("Math</FONT>", dot)
-        self.assertIn('"CS 101" -> "MATH 101" [style=dashed];', dot)
-        self.assertIn('"CS 101" -> "CS 201";', dot)
+        self.assertIn('"CS 101" -> "MATH 101" [color="#0072b2", style=dashed];', dot)
+        self.assertIn('"CS 101" -> "CS 201" [color="#0072b2"];', dot)
         self.assertNotIn("Fall (bottom)", dot)
 
         no_legend = render_dot("sample", chart, edges, include_legend=False)
@@ -166,6 +166,10 @@ class TestLayoutAndDot(unittest.TestCase):
 
         dot = render_dot("bundled", chart, edges)
         self.assertIn("shape=point", dot)
+        # Junctions and their branches keep the color of the source course.
+        junction = bus_nodes[0].node_id
+        self.assertIn(f'"{junction}" -> "CS 201" [color="#7f7a35"', dot)
+        self.assertIn('fillcolor="#7f7a35"', dot)
         self.assertIn("arrowhead=none", dot)
 
     def test_render_dot_chains_courses_in_data_order(self) -> None:

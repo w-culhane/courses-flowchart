@@ -8,6 +8,7 @@ from .theme import (
     DARK_CANVAS,
     DARK_PALETTE,
     EDGE_COLOR,
+    LINE_PALETTE,
     MUTED_TEXT_COLOR,
     TEXT_COLOR,
     TIMELINE_COLOR,
@@ -28,6 +29,11 @@ def _svg_stylesheet(dark_fills: Mapping[str, str]) -> str:
         f'    .flowchart-chart path[fill="{_cairo_rgb(light)}"] {{ fill: {dark}; }}'
         for light, dark in {**DARK_PALETTE, **dark_fills}.items()
     )
+    line_rules = "\n".join(
+        f'    .flowchart-chart path[{attr}="{_cairo_rgb(light)}"] {{ {attr}: {dark}; }}'
+        for light, dark in LINE_PALETTE.values()
+        for attr in ("stroke", "fill")
+    )
     return (
         "<style>\n"
         "  .flowchart-chart { color-scheme: light dark; }\n"
@@ -44,6 +50,7 @@ def _svg_stylesheet(dark_fills: Mapping[str, str]) -> str:
         f'    .flowchart-chart path[fill="{_cairo_rgb(TIMELINE_COLOR)}"] {{ fill: #6a6a6a; }}\n'
         f'    .flowchart-chart path[fill="{_cairo_rgb("#ffffff")}"] {{ fill: {DARK_CANVAS}; }}\n'
         f"{palette_rules}\n"
+        f"{line_rules}\n"
         "  }\n"
         "</style>\n"
     )
