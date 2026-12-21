@@ -139,6 +139,58 @@ class TestJsonExport(unittest.TestCase):
         self.assertTrue(edge["d"].startswith("M 98.0 68.0 C "))
         self.assertIn("118.0,68.0", edge["arrow"])
 
+    def test_build_layout_json_stitches_bundled_bus_edges(self) -> None:
+        c1 = Course("CS 101", "Intro", 3, (), (), (), (), 0, "CS 101")
+        c2 = Course("CS 201", "Algo", 3, (), ("CS 101",), (), (), 2, "CS 201")
+        c3 = Course("CS 202", "Arch", 3, (), ("CS 101",), (), (), 2, "CS 202")
+        chart = Chart(
+            groups=(Group("CS", ("CS",), (), "#b3d5e8"),),
+            terms=(Term("T0", (c1,)), Term("T1", ()), Term("T2", (c2, c3))),
+        )
+        bus_id = "__bus:CS 101|prereq|CS|CS:r1"
+        dot_json = {
+            "bb": "0,0,300,120",
+            "objects": [
+                {"_gvid": 0, "name": "T0 (top)", "pos": "50,110", "width": "1", "height": "0.3"},
+                {"_gvid": 1, "name": "T1 (top)", "pos": "150,110", "width": "1", "height": "0.3"},
+                {"_gvid": 2, "name": "T2 (top)", "pos": "250,110", "width": "1", "height": "0.3"},
+                {"_gvid": 3, "name": "CS 101", "pos": "50,60", "width": "1", "height": "0.5"},
+                {"_gvid": 4, "name": bus_id, "pos": "150,60", "width": "0.04", "height": "0.04"},
+                {"_gvid": 5, "name": "CS 201", "pos": "250,80", "width": "1", "height": "0.5"},
+                {"_gvid": 6, "name": "CS 202", "pos": "250,40", "width": "1", "height": "0.5"},
+            ],
+            "edges": [
+                {
+                    "tail": 3,
+                    "head": 4,
+                    "_draw_": [{"op": "b", "points": [[86, 60], [110, 60], [130, 60], [148, 60]]}],
+                },
+                {
+                    "tail": 4,
+                    "head": 5,
+                    "_draw_": [{"op": "b", "points": [[152, 60], [180, 70], [200, 75], [214, 80]]}],
+                    "_hdraw_": [{"op": "P", "points": [[214, 80], [208, 83], [208, 77]]}],
+                },
+                {
+                    "tail": 4,
+                    "head": 6,
+                    "_draw_": [{"op": "b", "points": [[152, 60], [180, 50], [200, 45], [214, 40]]}],
+                    "_hdraw_": [{"op": "P", "points": [[214, 40], [208, 43], [208, 37]]}],
+                },
+            ],
+        }
+
+        payload = build_layout_json("bundled", chart, dot_json)
+        self.assertEqual(len(payload["courses"]), 3)
+        self.assertEqual(len(payload["edges"]), 2)
+        self.assertEqual(
+            [(e["from"], e["to"]) for e in payload["edges"]],
+            [("CS 101", "CS 201"), ("CS 101", "CS 202")],
+        )
+        for edge in payload["edges"]:
+            self.assertIn(" L ", edge["d"])
+            self.assertTrue(edge["arrow"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,7 @@
 """Shared text measurement, title wrapping, and timeline layout helpers."""
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 import textwrap
 
 from .models import Chart, Course, Edge, Term
@@ -100,6 +101,111 @@ def term_label_id(term: Term, position: str) -> str:
 def use_dual_timeline(terms: Sequence[Term]) -> bool:
     """Repeat term labels at top and bottom when a chart is tall or wide."""
     return len(terms) >= 6 or any(len(term.courses) >= 5 for term in terms)
+
+
+BUS_NODE_PREFIX = "__bus:"
+
+
+@dataclass(frozen=True)
+class BusNode:
+    node_id: str
+    term_index: int
+
+
+@dataclass(frozen=True)
+class RoutedEdge:
+    source_id: str
+    target_id: str
+    is_coreq: bool = False
+    is_trunk: bool = False
+    weight: int = 1
+
+
+def bundle_edges(
+    chart: Chart, edges: Sequence[Edge]
+) -> tuple[list[BusNode], list[RoutedEdge]]:
+    """Bundle multi-term fan-out edges sharing a source, type, and target subject.
+
+    Creates trunk-and-branch junction nodes only where at least two outgoing
+    branches split, avoiding redundant inline beads. Unbundled multi-term edges
+    receive higher weight so Graphviz keeps long paths straight.
+    """
+    by_id: dict[str, Course] = {
+        course.node_id: course for term in chart.terms for course in term.courses
+    }
+    grouped: dict[tuple[str, bool, str, str], list[Edge]] = {}
+    routed: list[RoutedEdge] = []
+    bus_nodes: list[BusNode] = []
+
+    for edge in edges:
+        source = by_id[edge.source_id]
+        target = by_id[edge.target_id]
+        span = target.term_index - source.term_index
+        if span < 2:
+            routed.append(RoutedEdge(edge.source_id, edge.target_id, edge.is_coreq))
+            continue
+        if chart.groups:
+            group = chart.group_of(target)
+            group_name = group.name
+            if len(group.subjects) <= 2:
+                subkey = ""
+            elif edge.is_coreq:
+                subkey = "coreq"
+            else:
+                subkey = target.code.split()[0]
+        else:
+            group_name = ""
+            subkey = target.code.split()[0]
+        grouped.setdefault(
+            (edge.source_id, edge.is_coreq, group_name, subkey), []
+        ).append(edge)
+
+    for (source_id, is_coreq, group_name, subject), group_edges in grouped.items():
+        if len(group_edges) < 2:
+            edge = group_edges[0]
+            routed.append(
+                RoutedEdge(edge.source_id, edge.target_id, edge.is_coreq, weight=3)
+            )
+            continue
+
+        by_term: dict[int, list[Edge]] = {}
+        for edge in group_edges:
+            target_term = by_id[edge.target_id].term_index
+            by_term.setdefault(target_term, []).append(edge)
+
+        target_terms = sorted(by_term)
+        kind = "coreq" if is_coreq else "prereq"
+        bus_tag = f"{source_id}|{kind}|{group_name}|{subject}"
+
+        prev_id = source_id
+        prev_term = by_id[source_id].term_index
+        for idx, target_term in enumerate(target_terms):
+            targets = by_term[target_term]
+            has_later = idx < len(target_terms) - 1
+            if len(targets) == 1 and not has_later:
+                target_id = targets[0].target_id
+                weight = 3 if target_term - prev_term >= 2 else 1
+                routed.append(
+                    RoutedEdge(prev_id, target_id, is_coreq=is_coreq, weight=weight)
+                )
+                continue
+
+            junction_term = target_term - 1
+            junction_id = f"{BUS_NODE_PREFIX}{bus_tag}:r{junction_term}"
+            bus_nodes.append(BusNode(junction_id, junction_term))
+            routed.append(
+                RoutedEdge(
+                    prev_id, junction_id, is_coreq=is_coreq, is_trunk=True, weight=6
+                )
+            )
+            for edge in targets:
+                routed.append(
+                    RoutedEdge(junction_id, edge.target_id, is_coreq=is_coreq)
+                )
+            prev_id = junction_id
+            prev_term = junction_term
+
+    return bus_nodes, routed
 
 
 def isolated_group_edges(chart: Chart, edges: Sequence[Edge]) -> list[tuple[str, str]]:

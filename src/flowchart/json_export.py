@@ -1,6 +1,12 @@
 """Convert Graphviz -Tjson geometry and course metadata into web layout JSON."""
 
-from .layout import course_title_lines, font_sizes, term_label_id, use_dual_timeline
+from .layout import (
+    BUS_NODE_PREFIX,
+    course_title_lines,
+    font_sizes,
+    term_label_id,
+    use_dual_timeline,
+)
 from .models import Chart
 from .theme import DARK_PALETTE
 
@@ -8,13 +14,14 @@ JSON_CANVAS_PAD = 8.0
 
 
 def _spline_path_d(
-    points: list[list[float]], tx: float, ty_top: float
+    points: list[list[float]], tx: float, ty_top: float, *, continue_path: bool = False
 ) -> str:
     """Convert Graphviz cubic Bezier control points into an SVG path 'd' string."""
     if not points:
         return ""
     pts = [(round(x + tx, 2), round(ty_top - y, 2)) for x, y in points]
-    chunks = [f"M {pts[0][0]} {pts[0][1]}"]
+    prefix = "L" if continue_path else "M"
+    chunks = [f"{prefix} {pts[0][0]} {pts[0][1]}"]
     idx = 1
     while idx + 2 < len(pts):
         p1, p2, p3 = pts[idx], pts[idx + 1], pts[idx + 2]
@@ -24,6 +31,17 @@ def _spline_path_d(
         chunks.append(f"L {pts[idx][0]} {pts[idx][1]}")
         idx += 1
     return " ".join(chunks)
+
+
+def _join_spline_segments(
+    segments: list[list[list[float]]], tx: float, ty_top: float
+) -> str:
+    parts: list[str] = []
+    for seg_index, points in enumerate(segments):
+        part = _spline_path_d(points, tx, ty_top, continue_path=seg_index > 0)
+        if part:
+            parts.append(part)
+    return " ".join(parts)
 
 
 def _polygon_points(
@@ -149,6 +167,9 @@ def build_layout_json(
 
     edges_out = []
     timeline_edges_out = []
+    bus_trunks: dict[str, tuple[str, list[list[list[float]]]]] = {}
+    pending_course_edges: list[tuple[str, str, bool, list[list[list[float]]], str]] = []
+
     for edge in dot_json.get("edges", []):
         if edge.get("style") == "invis":
             continue
@@ -159,9 +180,7 @@ def build_layout_json(
         if not spline_ops:
             continue
 
-        d_str = " ".join(
-            _spline_path_d(op["points"], tx, ty_top) for op in spline_ops
-        )
+        point_lists = [op["points"] for op in spline_ops]
         arrow_str = (
             _polygon_points(arrow_ops[0]["points"], tx, ty_top)
             if arrow_ops
@@ -171,17 +190,49 @@ def build_layout_json(
         head_name = by_gvid[edge["head"]]["name"]
 
         if tail_name in term_node_names and head_name in term_node_names:
-            timeline_edges_out.append({"d": d_str, "arrow": arrow_str})
-        else:
-            edges_out.append(
-                {
-                    "from": tail_name,
-                    "to": head_name,
-                    "is_coreq": edge.get("style") == "dashed",
-                    "d": d_str,
-                    "arrow": arrow_str,
-                }
+            d_str = " ".join(
+                _spline_path_d(points, tx, ty_top) for points in point_lists
             )
+            timeline_edges_out.append({"d": d_str, "arrow": arrow_str})
+        elif head_name.startswith(BUS_NODE_PREFIX):
+            bus_trunks[head_name] = (tail_name, point_lists)
+        else:
+            pending_course_edges.append(
+                (
+                    tail_name,
+                    head_name,
+                    edge.get("style") == "dashed",
+                    point_lists,
+                    arrow_str,
+                )
+            )
+
+    for tail_name, head_name, is_coreq, point_lists, arrow_str in pending_course_edges:
+        if tail_name.startswith(BUS_NODE_PREFIX):
+            chain_segments = [point_lists]
+            cur = tail_name
+            while cur.startswith(BUS_NODE_PREFIX) and cur in bus_trunks:
+                parent, parent_points = bus_trunks[cur]
+                chain_segments.append(parent_points)
+                cur = parent
+            chain_segments.reverse()
+            flat_segments = [pts for seg in chain_segments for pts in seg]
+            origin = cur
+            d_str = _join_spline_segments(flat_segments, tx, ty_top)
+        else:
+            origin = tail_name
+            d_str = " ".join(
+                _spline_path_d(points, tx, ty_top) for points in point_lists
+            )
+        edges_out.append(
+            {
+                "from": origin,
+                "to": head_name,
+                "is_coreq": is_coreq,
+                "d": d_str,
+                "arrow": arrow_str,
+            }
+        )
 
     groups_out = [
         {

@@ -4,6 +4,9 @@ from collections.abc import Sequence
 import html
 
 from .layout import (
+    BusNode,
+    RoutedEdge,
+    bundle_edges,
     course_title_lines,
     font_sizes,
     isolated_group_edges,
@@ -200,13 +203,23 @@ def _render_term_timeline(terms: Sequence[Term]) -> str:
     return "\n".join(lines)
 
 
-def _render_rank_groups(terms: Sequence[Term]) -> str:
+def _render_rank_groups(
+    terms: Sequence[Term], bus_nodes: Sequence[BusNode] = ()
+) -> str:
     if not terms:
         return ""
+    bus_by_term: dict[int, list[str]] = {}
+    for bus_node in bus_nodes:
+        bus_by_term.setdefault(bus_node.term_index, []).append(bus_node.node_id)
+
     dual = use_dual_timeline(terms)
     lines = ["    {node [shape=none,margin=0];"]
-    for term in terms:
-        rank_nodes = [term_label_id(term, "top"), *(c.node_id for c in term.courses)]
+    for term_index, term in enumerate(terms):
+        rank_nodes = [
+            term_label_id(term, "top"),
+            *(c.node_id for c in term.courses),
+            *bus_by_term.get(term_index, ()),
+        ]
         if dual:
             rank_nodes.append(term_label_id(term, "bottom"))
         members = " ".join(f"{dot_quote(node_id)};" for node_id in rank_nodes)
@@ -215,19 +228,33 @@ def _render_rank_groups(terms: Sequence[Term]) -> str:
     # Flat edges within a rank place tail above head in rankdir=LR, pinning
     # term headers cleanly above (and, on larger charts, below) the courses.
     lines.append("    {edge [style=invis];")
-    for term in terms:
+    for term_index, term in enumerate(terms):
         top = dot_quote(term_label_id(term, "top"))
         bottom = dot_quote(term_label_id(term, "bottom"))
-        if dual and not term.courses:
+        mid_nodes = [*(c.node_id for c in term.courses), *bus_by_term.get(term_index, ())]
+        if dual and not mid_nodes:
             lines.append(f"        {top} -> {bottom};")
             continue
-        for course in term.courses:
-            node = dot_quote(course.node_id)
+        for node_id in mid_nodes:
+            node = dot_quote(node_id)
             if dual:
                 lines.append(f"        {top} -> {node} -> {bottom};")
             else:
                 lines.append(f"        {top} -> {node};")
     lines.append("    }")
+    return "\n".join(lines)
+
+
+def _render_bus_nodes(bus_nodes: Sequence[BusNode]) -> str:
+    if not bus_nodes:
+        return ""
+    lines = ["    // Edge-bundling branch junctions"]
+    attrs = (
+        f'shape=point, label="", width=0.04, height=0.04,'
+        f' color="{EDGE_COLOR}", fillcolor="{EDGE_COLOR}"'
+    )
+    for bus_node in bus_nodes:
+        lines.append(f"    {dot_quote(bus_node.node_id)} [{attrs}];")
     return "\n".join(lines)
 
 
@@ -256,15 +283,22 @@ def _render_course_nodes(
     return "\n\n".join(term_blocks)
 
 
-def _render_edges(edges: Sequence[Edge]) -> str:
+def _render_edges(edges: Sequence[RoutedEdge]) -> str:
     lines = [
         "    // Prerequisites (solid) and corequisites (dashed)",
         f'    edge [color="{EDGE_COLOR}", penwidth=1.1, arrowsize=0.75];',
     ]
     for edge in edges:
-        style = " [style=dashed]" if edge.is_coreq else ""
+        attrs: list[str] = []
+        if edge.is_coreq:
+            attrs.append("style=dashed")
+        if edge.is_trunk:
+            attrs.append("arrowhead=none")
+        if edge.weight != 1:
+            attrs.append(f"weight={edge.weight}")
+        attr_str = f" [{', '.join(attrs)}]" if attrs else ""
         lines.append(
-            f"    {dot_quote(edge.source_id)} -> {dot_quote(edge.target_id)}{style};"
+            f"    {dot_quote(edge.source_id)} -> {dot_quote(edge.target_id)}{attr_str};"
         )
     return "\n".join(lines)
 
@@ -297,12 +331,13 @@ def render_dot(
     compact: bool = False,
 ) -> str:
     """Render the validated course graph in Graphviz DOT format."""
+    bus_nodes, routed_edges = bundle_edges(chart, edges)
     sections = [
-        f"    ranksep={ranksep}; nodesep={nodesep}; rankdir=LR; splines=spline;"
+        f"    ranksep={ranksep}; nodesep={nodesep}; rankdir=LR; splines=polyline;"
         " outputorder=edgesfirst; mclimit=100;",
         _render_legend(chart.groups) if include_legend else "",
         _render_term_timeline(chart.terms),
-        _render_rank_groups(chart.terms),
+        _render_rank_groups(chart.terms, bus_nodes),
         _render_course_nodes(
             chart,
             char_aspect=char_aspect,
@@ -310,7 +345,8 @@ def render_dot(
             max_title_width=max_title_width,
             compact=compact,
         ),
-        _render_edges(edges),
+        _render_bus_nodes(bus_nodes),
+        _render_edges(routed_edges),
         _render_isolated_group_edges(chart, edges),
     ]
     body = "\n\n".join(section for section in sections if section)

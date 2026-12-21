@@ -3,7 +3,13 @@
 import unittest
 
 from flowchart.dot import dot_quote, format_course_label, render_dot
-from flowchart.layout import isolated_group_edges, use_dual_timeline, wrap_title
+from flowchart.layout import (
+    BUS_NODE_PREFIX,
+    bundle_edges,
+    isolated_group_edges,
+    use_dual_timeline,
+    wrap_title,
+)
 from flowchart.models import Chart, Course, Edge, Group, Instructor, Term
 
 
@@ -84,8 +90,79 @@ class TestLayoutAndDot(unittest.TestCase):
         no_legend = render_dot("sample", chart, edges, include_legend=False)
         self.assertNotIn("labelloc=b;", no_legend)
         self.assertIn("mclimit=100;", dot)
+        self.assertIn("splines=polyline;", dot)
         self.assertNotIn('group="CS"', dot)
         self.assertIn('group="timeline (top)"', dot)
+
+    def test_bundle_edges_creates_minimal_junctions_and_separates_types(self) -> None:
+        c0 = Course("M 101", "Calc", 4, (), (), (), (), 0, "M 101")
+        c1 = Course("CS 201", "A", 3, (), ("M 101",), (), (), 2, "CS 201")
+        c2 = Course("CS 202", "B", 3, (), ("M 101",), (), (), 2, "CS 202")
+        c3 = Course("CS 301", "C", 3, (), ("M 101",), (), (), 4, "CS 301")
+        c4 = Course("CS 203", "D", 3, (), (), ("M 101",), (), 2, "CS 203")
+        chart = Chart(
+            groups=(
+                Group("Math", ("M",), (), "#fbf7c6"),
+                Group("CS", ("CS",), (), "#b3e2d5"),
+            ),
+            terms=(
+                Term("T0", (c0,)),
+                Term("T1", ()),
+                Term("T2", (c1, c2, c4)),
+                Term("T3", ()),
+                Term("T4", (c3,)),
+            ),
+        )
+        edges = [
+            Edge("M 101", "CS 201", is_coreq=False),
+            Edge("M 101", "CS 202", is_coreq=False),
+            Edge("M 101", "CS 301", is_coreq=False),
+            Edge("M 101", "CS 203", is_coreq=True),
+        ]
+
+        bus_nodes, routed = bundle_edges(chart, edges)
+        # Only one junction at rank 1 (splits into CS 201, CS 202, and onward to CS 301);
+        # no redundant inline bead at rank 3 for the single final target CS 301.
+        self.assertEqual(len(bus_nodes), 1)
+        self.assertEqual(bus_nodes[0].term_index, 1)
+        self.assertTrue(bus_nodes[0].node_id.startswith(BUS_NODE_PREFIX))
+
+        # Coreq stays unbundled with higher weight (span >= 2).
+        coreqs = [edge for edge in routed if edge.is_coreq]
+        self.assertEqual(len(coreqs), 1)
+        self.assertEqual((coreqs[0].source_id, coreqs[0].target_id), ("M 101", "CS 203"))
+
+        dot = render_dot("bundled", chart, edges)
+        self.assertIn("shape=point", dot)
+        self.assertIn("arrowhead=none", dot)
+
+    def test_bundle_edges_groups_focused_subjects_and_broad_coreqs(self) -> None:
+        src = Course("M 101", "Calc", 4, (), (), (), (), 0, "M 101")
+        e1 = Course("ECHM 201", "A", 3, (), ("M 101",), (), (), 2, "ECHM 201")
+        e2 = Course("EBIO 301", "B", 3, (), ("M 101",), (), (), 2, "EBIO 301")
+        k1 = Course("EGEN 102", "C", 3, (), (), ("M 101",), (), 2, "EGEN 102")
+        k2 = Course("EMAT 251", "D", 3, (), (), ("M 101",), (), 3, "EMAT 251")
+        chart = Chart(
+            groups=(
+                Group("Core", ("M", "EGEN", "EMAT"), (), "#fbf7c6"),
+                Group("ChemE", ("ECHM", "EBIO"), (), "#fae2b3"),
+            ),
+            terms=(
+                Term("T0", (src,)),
+                Term("T1", ()),
+                Term("T2", (e1, e2, k1)),
+                Term("T3", (k2,)),
+            ),
+        )
+        edges = [
+            Edge("M 101", "ECHM 201", is_coreq=False),
+            Edge("M 101", "EBIO 301", is_coreq=False),
+            Edge("M 101", "EGEN 102", is_coreq=True),
+            Edge("M 101", "EMAT 251", is_coreq=True),
+        ]
+        bus_nodes, _ = bundle_edges(chart, edges)
+        # One prereq junction for ChemE (ECHM + EBIO) and one coreq junction for Core (EGEN + EMAT).
+        self.assertEqual(len(bus_nodes), 2)
 
     def test_isolated_group_edges_anchor_standalone_courses(self) -> None:
         c1 = Course("CS 101", "Intro", 3, (), (), (), (), 0, "CS 101")
