@@ -1,32 +1,38 @@
 # Course data for flowchart.py; see its docstring for the format.
 
 [[group]]
-name = "Electrical engineering"
-subjects = ["EELE"]
+name = "Computer engineering"
+courses = [
+    "EELE 261",
+    "EELE 367",
+    "EELE 371",
+    "EELE 465",
+    "EELE 467",
+    "EELE 468",
+    "EELE 488R",
+    "EELE 489R",
+]
 
 [[group]]
 name = "Chemical engineering"
 subjects = ["ECHM", "EBIO"]
+courses = ["EGEN 488"]
 
 [[group]]
 name = "Computer science"
-subjects = ["CSCI", "CS"]
+subjects = ["CSCI"]
 
 [[group]]
-name = "Chemistry"
-subjects = ["CHMY"]
+name = "Electrical engineering"
+subjects = ["EELE"]
 
 [[group]]
-name = "Mathematics and physics"
-subjects = ["M", "PHSX"]
-
-[[group]]
-name = "General engineering"
-subjects = ["EGEN", "EMAT"]
+name = "Math, science & engineering core"
+subjects = ["M", "PHSX", "CHMY", "EGEN", "EMAT"]
 
 [[group]]
 name = "Honors and electives"
-subjects = ["HONR", "SPNS", "ECNS"]
+subjects = ["HONR", "SPNS", "ECNS", "CS"]
 color = "white"
 
 [[term]]
