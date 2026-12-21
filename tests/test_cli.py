@@ -143,6 +143,19 @@ class TestWithGraphviz(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "is under 9999"):
                 self.run_main(args, self.dot(layout, "json"))
 
+    def test_custom_color_gets_its_dark_fill(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            layout = Path(tmp) / "layout.toml"
+            layout.write_text(
+                '[colors]\nOther = "#ffffe0"\n[dark_colors]\nOther = "#3a3a10"\n',
+                encoding="utf-8",
+            )
+            args = ["--style-svg", "--layout", str(layout), self.COURSES]
+            styled = self.run_main(args, self.dot(layout, "svg:cairo"))
+        fill = 'path[fill="rgb(100%, 100%, 87.843137%)"]'
+        self.assertIn(f"{fill} {{ fill: #3a3a10; }}", styled)
+        self.assertIn('fill="rgb(100%, 100%, 87.843137%)" fill-opacity', styled)
+
 
 if __name__ == "__main__":
     unittest.main()

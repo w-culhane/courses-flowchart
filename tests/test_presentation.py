@@ -22,7 +22,7 @@ def sample_chart() -> Chart:
         Course(code, "X", 3, (), (), (), (), 0, code)
         for code in ("CS 100", "CS 200", "CS 300")
     )
-    return Chart((Group("CS", ("CS",), (), "#b3e2cd"),), (Term("Fall", courses),))
+    return Chart((Group("CS", ("CS",), (), "#b3e2d5"),), (Term("Fall", courses),))
 
 
 class TestPresentation(unittest.TestCase):
@@ -45,10 +45,35 @@ class TestPresentation(unittest.TestCase):
             with self.subTest(message), self.assertRaisesRegex(DataError, message):
                 apply_presentation(sample_chart(), presentation)
 
+    def test_custom_colors_need_one_dark_version(self) -> None:
+        chart = apply_presentation(
+            sample_chart(),
+            Presentation(colors={"CS": "#FFFFE0"}, dark_colors={"CS": "#3a3a10"}),
+        )
+        self.assertEqual(chart.groups[0].color, "#ffffe0")
+        self.assertEqual(chart.groups[0].dark_color, "#3a3a10")
+
+        pair = Chart(
+            tuple(Group(n, (n,), (), "#b3d5e8") for n in ("CS", "EE")), ()
+        )
+        for base, presentation, message in (
+            (pair, Presentation({"CS": "#ffffe0"}), "needs a dark_colors entry"),
+            (pair, Presentation(dark_colors={"CS": "#111111"}), "must match"),
+            (pair, Presentation(dark_colors={"Art": "#111111"}), "unknown group Art"),
+            (
+                pair,
+                Presentation({"CS": "#ffffff"}, dark_colors={"CS": "#111111"}),
+                "is white",
+            ),
+        ):
+            with self.subTest(message), self.assertRaisesRegex(DataError, message):
+                apply_presentation(base, presentation)
+
     def test_malformed_files_are_rejected(self) -> None:
         for text, message in (
             ("[oops]\n", "unknown table oops"),
             ("order = 3\n", "order must be a table"),
+            ('[colors]\nCS = "lightyellow"\n', "must be .white. or"),
             ("[limits]\nspeed = 1\n", "unknown limit speed"),
             ("[limits]\ncrossings = true\n", "must be a number"),
             ('[order]\nFall = "CS 100"\n', "must be a list of strings"),

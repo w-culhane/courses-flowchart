@@ -38,8 +38,12 @@ come from the same or an earlier term. Term credit totals are computed.
 
 Presentation lives in a separate, optional layout file:
 
-    [colors]                # Any Graphviz color; others follow the palette.
+    [colors]                # "white" or "#rrggbb"; others follow the palette.
     "Other" = "white"
+    "Computer architecture" = "#ffffe0"
+
+    [dark_colors]           # Dark-mode fills; needed for colors of your own.
+    "Computer architecture" = "#3a3a10"
 
     [limits]                # Enforced by "make check-layout".
     crossings = 45          # Most times lines may cross.

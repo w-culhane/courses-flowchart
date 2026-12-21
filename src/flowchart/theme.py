@@ -24,6 +24,9 @@ DARK_PALETTE = {
     "#cce9f8": "#18384a",  # sky blue
 }
 
+# White fills, including the page itself, turn this color on dark backgrounds.
+DARK_CANVAS = "#0e0e0e"
+
 # The charts use a monospaced font (Iosevka, set in the Makefile) whose
 # glyphs are half an em wide; JSON web layouts override this via --char-aspect.
 CHAR_ASPECT = 0.5

@@ -22,6 +22,11 @@ class TestSvgStyling(unittest.TestCase):
         for dark_hex in DARK_PALETTE.values():
             self.assertIn(dark_hex, styled)
 
+    def test_custom_dark_fills_are_styled(self) -> None:
+        styled = style_svg("<svg></svg>", {"#ffffe0": "#3a3a10"})
+        selector = f'path[fill="{_cairo_rgb("#ffffe0")}"]'
+        self.assertIn(f"{selector} {{ fill: #3a3a10; }}", styled)
+
     def test_input_without_svg_is_rejected(self) -> None:
         with self.assertRaisesRegex(ValueError, "no <svg>"):
             style_svg("")

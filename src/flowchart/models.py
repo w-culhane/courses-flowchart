@@ -52,6 +52,7 @@ class Group:
     subjects: tuple[str, ...]
     courses: tuple[str, ...]
     color: str
+    dark_color: str | None = None  # None follows the built-in dark palette.
 
 
 @dataclass(frozen=True)

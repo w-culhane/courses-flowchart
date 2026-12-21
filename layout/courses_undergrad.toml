@@ -1,6 +1,7 @@
 # Presentation settings for data/courses_undergrad.toml. Nothing here affects course data.
 
-# Any Graphviz color; groups not listed take palette colors in order.
+# "white" or "#rrggbb"; groups not listed take palette colors in order. A color of
+# your own also needs a dark-mode fill under [dark_colors].
 [colors]
 "Honors and electives" = "white"
 

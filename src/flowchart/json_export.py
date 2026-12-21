@@ -8,7 +8,7 @@ from .layout import (
     use_dual_timeline,
 )
 from .models import Chart
-from .theme import DARK_PALETTE
+from .theme import DARK_CANVAS, DARK_PALETTE
 
 JSON_CANVAS_PAD = 8.0
 
@@ -262,7 +262,7 @@ def build_layout_json(
         {
             "name": g.name,
             "color": g.color,
-            "dark_color": DARK_PALETTE.get(g.color, "#0e0e0e"),
+            "dark_color": g.dark_color or DARK_PALETTE.get(g.color, DARK_CANVAS),
         }
         for g in chart.groups
     ]

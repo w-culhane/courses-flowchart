@@ -64,7 +64,7 @@ $(BUILD_DIR)/%.pdf: $(BUILD_DIR)/%.gv | $(BUILD_DIR)
 	dot $< -Tpdf:cairo $(DOTARGS) -o $@
 
 $(BUILD_DIR)/%.svg: $(BUILD_DIR)/%.gv $(PY_SOURCES) | $(BUILD_DIR)
-	dot $< -Tsvg:cairo $(DOTARGS) | $(FLOWCHART) --style-svg > $@.tmp
+	dot $< -Tsvg:cairo $(DOTARGS) | $(FLOWCHART) --style-svg --layout $(LAYOUT_DIR)/$*.toml $(DATA_DIR)/$*.toml > $@.tmp
 	mv $@.tmp $@
 
 $(BUILD_DIR)/%.json: $(BUILD_DIR)/%.json.gv $(DATA_DIR)/%.toml $(LAYOUT_DIR)/%.toml $(PY_SOURCES) | $(BUILD_DIR)

@@ -65,7 +65,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--style-svg",
         action="store_true",
-        help="Read Cairo SVG from stdin and inject adaptive dark-mode CSS.",
+        help="Read Cairo SVG from stdin and inject adaptive dark-mode CSS;"
+        " COURSES.toml and --layout supply custom dark colors.",
     )
     parser.add_argument(
         "--to-json",
@@ -136,8 +137,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     if args.style_svg:
+        dark_fills = {}
+        if args.courses is not None:
+            chart, _ = load_inputs(args.courses, args.layout)
+            dark_fills = {g.color: g.dark_color for g in chart.groups if g.dark_color}
         try:
-            sys.stdout.write(style_svg(sys.stdin.read()))
+            sys.stdout.write(style_svg(sys.stdin.read(), dark_fills))
         except ValueError as error:
             sys.exit(f"--style-svg: {error}")
         return

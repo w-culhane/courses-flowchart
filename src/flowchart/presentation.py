@@ -3,12 +3,15 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+import re
 import tomllib
 
-from .models import Chart, DataError
+from .models import Chart, DataError, Group
+from .theme import DARK_PALETTE
 
 LIMIT_NAMES = ("crossings", "tangles", "detour", "clearance")
 ORDER_HEADER = "[order]\n"
+HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}")
 
 
 @dataclass(frozen=True)
@@ -16,10 +19,15 @@ class Presentation:
     colors: Mapping[str, str] = field(default_factory=dict)
     limits: Mapping[str, float] = field(default_factory=dict)
     order: Mapping[str, Sequence[str]] = field(default_factory=dict)
+    dark_colors: Mapping[str, str] = field(default_factory=dict)
 
 
 def _is_number(value: object) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _is_hex(value: object) -> bool:
+    return isinstance(value, str) and HEX_COLOR.fullmatch(value) is not None
 
 
 def _is_texts(value: object) -> bool:
@@ -31,7 +39,8 @@ def load_presentation(path: Path) -> Presentation:
     with path.open("rb") as file:
         data = tomllib.load(file)
     checks = {
-        "colors": (lambda v: isinstance(v, str), "a string"),
+        "colors": (lambda v: v == "white" or _is_hex(v), '"white" or "#rrggbb"'),
+        "dark_colors": (_is_hex, '"#rrggbb"'),
         "limits": (_is_number, "a number"),
         "order": (_is_texts, "a list of strings"),
     }
@@ -49,12 +58,38 @@ def load_presentation(path: Path) -> Presentation:
     return Presentation(**data)
 
 
+def _recolor(groups: Sequence[Group], presentation: Presentation) -> tuple[Group, ...]:
+    """Apply group colors, making sure each has one readable dark version."""
+    names = {group.name for group in groups}
+    for table in ("colors", "dark_colors"):
+        for name in getattr(presentation, table):
+            if name not in names:
+                raise DataError(f"{table}: unknown group {name}")
+
+    result = []
+    dark_by_color: dict[str, str | None] = {}
+    for group in groups:
+        color = presentation.colors.get(group.name, group.color).lower()
+        if color == "#ffffff":
+            color = "white"
+        dark = presentation.dark_colors.get(group.name)
+        if color == "white" and dark is not None:
+            raise DataError(f"dark_colors: {group.name} is white, like the page")
+        if color != "white" and color not in DARK_PALETTE and dark is None:
+            raise DataError(f"colors: {group.name} needs a dark_colors entry")
+        # SVG styles match on the light fill, so it can have only one dark one.
+        if dark_by_color.setdefault(color, dark) != dark:
+            raise DataError(
+                f"dark_colors: {group.name} shares a color with another group,"
+                " so their dark colors must match"
+            )
+        result.append(replace(group, color=color, dark_color=dark))
+    return tuple(result)
+
+
 def apply_presentation(chart: Chart, presentation: Presentation) -> Chart:
     """Recolor groups and reorder courses; unlisted courses go last."""
-    group_names = {group.name for group in chart.groups}
-    for name in presentation.colors:
-        if name not in group_names:
-            raise DataError(f"colors: unknown group {name}")
+    groups = _recolor(chart.groups, presentation)
     term_names = {term.name for term in chart.terms}
     for name in presentation.order:
         if name not in term_names:
@@ -75,10 +110,6 @@ def apply_presentation(chart: Chart, presentation: Presentation) -> Chart:
             term.courses, key=lambda c: position.get(c.node_id, len(position))
         )
         terms.append(replace(term, courses=tuple(courses)))
-    groups = tuple(
-        replace(group, color=presentation.colors.get(group.name, group.color))
-        for group in chart.groups
-    )
     return Chart(groups, tuple(terms))
 
 
