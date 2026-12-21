@@ -40,8 +40,11 @@ come from the same or an earlier term. Term credit totals are computed.
 
 from collections import Counter
 from dataclasses import dataclass
+import argparse
 import html
+import json
 from pathlib import Path
+import re
 import sys
 import textwrap
 import tomllib
@@ -129,6 +132,18 @@ PALETTE = (
     "#f3cfb3",  # vermillion
     "#cce9f8",  # sky blue
 )
+
+# Matching dark fills for adaptive SVG rendering on dark backgrounds.
+DARK_PALETTE = {
+    "#b3d5e8": "#163245",  # blue
+    "#fae2b3": "#422e0c",  # orange
+    "#b3e2d5": "#133b31",  # bluish green
+    "#f0d7e5": "#3d2134",  # reddish purple
+    "#fbf7c6": "#3d380e",  # yellow
+    "#e0e0e0": "#242424",  # gray
+    "#f3cfb3": "#442414",  # vermillion
+    "#cce9f8": "#18384a",  # sky blue
+}
 
 
 @dataclass(frozen=True)
@@ -340,7 +355,8 @@ def dot_quote(text: str) -> str:
 
 
 # The charts use a monospaced font (Iosevka, set in the Makefile) whose
-# glyphs are half an em wide.
+# glyphs are half an em wide; JSON web layouts override this via --char-aspect.
+CHAR_ASPECT = 0.5
 CODE_FONT_SIZE = 13
 TITLE_FONT_SIZE = 13
 META_FONT_SIZE = 11
@@ -354,12 +370,17 @@ EDGE_COLOR = "#555555"
 TIMELINE_COLOR = "#777777"
 
 
-def _char_width(point_size: float) -> float:
-    return point_size * 0.5
+def _char_width(point_size: float, char_aspect: float = CHAR_ASPECT) -> float:
+    return point_size * char_aspect
 
 
-def _text_cell_width(text: str, point_size: float) -> float:
-    return _char_width(point_size) * len(text) + 2 * CELL_PADDING + 1
+def _text_cell_width(
+    text: str,
+    point_size: float,
+    char_aspect: float = CHAR_ASPECT,
+    cell_padding: int = CELL_PADDING,
+) -> float:
+    return _char_width(point_size, char_aspect) * len(text) + 2 * cell_padding + 1
 
 
 def _wrap_title(title: str, max_width: int) -> list[str]:
@@ -380,8 +401,43 @@ def _wrap_title(title: str, max_width: int) -> list[str]:
     return initial
 
 
+def _course_title_lines(
+    header: tuple[str, str, str],
+    title: str,
+    *,
+    wrap: bool = True,
+    char_aspect: float = CHAR_ASPECT,
+    cell_padding: int = CELL_PADDING,
+) -> tuple[list[str], float, float]:
+    code, instructor, credits = header
+    code_w = _text_cell_width(code, CODE_FONT_SIZE, char_aspect, cell_padding)
+    instr_w = _text_cell_width(instructor, META_FONT_SIZE, char_aspect, cell_padding)
+    credits_w = _text_cell_width(credits, META_FONT_SIZE, char_aspect, cell_padding)
+    header_w = code_w + instr_w + credits_w
+
+    # Don't wrap a title that already fits within the header's natural width.
+    header_title_chars = int(
+        (header_w - 2 * cell_padding - 1)
+        / _char_width(TITLE_FONT_SIZE, char_aspect)
+    )
+    wrap_limit = max(MAX_TITLE_WIDTH, header_title_chars)
+    title_lines = _wrap_title(title, wrap_limit) if wrap else [title]
+
+    title_w = max(
+        _text_cell_width(line, TITLE_FONT_SIZE, char_aspect, cell_padding)
+        for line in title_lines
+    )
+    return title_lines, instr_w, title_w - header_w
+
+
 def _box_table(
-    header: tuple[str, str, str], title: str, color: str, *, wrap: bool = True
+    header: tuple[str, str, str],
+    title: str,
+    color: str,
+    *,
+    wrap: bool = True,
+    char_aspect: float = CHAR_ASPECT,
+    cell_padding: int = CELL_PADDING,
 ) -> str:
     """Render a course box: code, instructor and credits over the title.
 
@@ -390,26 +446,15 @@ def _box_table(
     is given that extra width so the other two fit their text.
     """
     code, instructor, credits = header
-    code_w = _text_cell_width(code, CODE_FONT_SIZE)
-    instr_w = _text_cell_width(instructor, META_FONT_SIZE)
-    credits_w = _text_cell_width(credits, META_FONT_SIZE)
-    header_w = code_w + instr_w + credits_w
-
-    # Don't wrap a title that already fits within the header's natural width.
-    header_title_chars = int(
-        (header_w - 2 * CELL_PADDING - 1) / _char_width(TITLE_FONT_SIZE)
+    title_lines, instr_w, extra = _course_title_lines(
+        header, title, wrap=wrap, char_aspect=char_aspect, cell_padding=cell_padding
     )
-    wrap_limit = max(MAX_TITLE_WIDTH, header_title_chars)
-    title_lines = _wrap_title(title, wrap_limit) if wrap else [title]
-
-    title_w = max(_text_cell_width(line, TITLE_FONT_SIZE) for line in title_lines)
-    extra = title_w - header_w
     width = f' WIDTH="{round(instr_w + extra)}"' if extra > 0 else ""
 
     title_html = "<BR/>".join(html.escape(line) for line in title_lines)
     return (
         f'<TABLE BORDER="1" COLOR="{BORDER_COLOR}" CELLBORDER="0" COLUMNS="*"'
-        f' ROWS="*" CELLSPACING="0" CELLPADDING="{CELL_PADDING}" BGCOLOR="{color}">'
+        f' ROWS="*" CELLSPACING="0" CELLPADDING="{cell_padding}" BGCOLOR="{color}">'
         "<TR>"
         f'<TD><FONT POINT-SIZE="{CODE_FONT_SIZE}" COLOR="{TEXT_COLOR}">'
         f"<B>{html.escape(code)}</B></FONT></TD>"
@@ -424,9 +469,17 @@ def _box_table(
     )
 
 
-def format_course_label(course: Course, color: str) -> str:
+def format_course_label(
+    course: Course,
+    color: str,
+    *,
+    char_aspect: float = CHAR_ASPECT,
+    cell_padding: int = CELL_PADDING,
+) -> str:
     header = (course.code, course.instructor_label, str(course.credits))
-    return f"<{_box_table(header, course.title, color)}>"
+    return (
+        f"<{_box_table(header, course.title, color, char_aspect=char_aspect, cell_padding=cell_padding)}>"
+    )
 
 
 def _legend_swatch(color: str) -> str:
@@ -569,12 +622,22 @@ def _render_rank_groups(terms: list[Term]) -> str:
     return "\n".join(lines)
 
 
-def _render_course_nodes(chart: Chart) -> str:
+def _render_course_nodes(
+    chart: Chart,
+    *,
+    char_aspect: float = CHAR_ASPECT,
+    cell_padding: int = CELL_PADDING,
+) -> str:
     term_blocks: list[str] = []
     for term in chart.terms:
         lines = [f"    // {term.name}"]
         for course in term.courses:
-            label = format_course_label(course, chart.color_of(course))
+            label = format_course_label(
+                course,
+                chart.color_of(course),
+                char_aspect=char_aspect,
+                cell_padding=cell_padding,
+            )
             # Nodes sharing a group are kept in straight chains where possible.
             group = (
                 f"group={dot_quote(chart.group_of(course).name)}, "
@@ -599,35 +662,339 @@ def _render_edges(edges: list[Edge]) -> str:
     return "\n".join(lines)
 
 
-def render_dot(graph_name: str, chart: Chart, edges: list[Edge]) -> str:
+def render_dot(
+    graph_name: str,
+    chart: Chart,
+    edges: list[Edge],
+    *,
+    char_aspect: float = CHAR_ASPECT,
+    cell_padding: int = CELL_PADDING,
+    include_legend: bool = True,
+) -> str:
     """Render the validated course graph in Graphviz DOT format."""
     terms = list(chart.terms)
     sections = [
         "    ranksep=0.8; nodesep=0.32; rankdir=LR; splines=spline;"
         " outputorder=edgesfirst; mclimit=10;",
-        _render_legend(chart.groups),
+        _render_legend(chart.groups) if include_legend else "",
         _render_term_timeline(terms),
         _render_rank_groups(terms),
-        _render_course_nodes(chart),
+        _render_course_nodes(
+            chart, char_aspect=char_aspect, cell_padding=cell_padding
+        ),
         _render_edges(edges),
     ]
     body = "\n\n".join(section for section in sections if section)
     return f"digraph {dot_quote(graph_name)} {{\n{body}\n}}\n"
 
 
-def main() -> None:
-    if len(sys.argv) != 2:
-        sys.exit((__doc__ or "").strip())
+JSON_CANVAS_PAD = 18.0
 
-    path = Path(sys.argv[1])
+
+def _spline_path_d(
+    points: list[list[float]], tx: float, ty_top: float
+) -> str:
+    """Convert Graphviz cubic Bezier control points into an SVG path 'd' string."""
+    if not points:
+        return ""
+    pts = [(round(x + tx, 2), round(ty_top - y, 2)) for x, y in points]
+    chunks = [f"M {pts[0][0]} {pts[0][1]}"]
+    idx = 1
+    while idx + 2 < len(pts):
+        p1, p2, p3 = pts[idx], pts[idx + 1], pts[idx + 2]
+        chunks.append(f"C {p1[0]} {p1[1]} {p2[0]} {p2[1]} {p3[0]} {p3[1]}")
+        idx += 3
+    while idx < len(pts):
+        chunks.append(f"L {pts[idx][0]} {pts[idx][1]}")
+        idx += 1
+    return " ".join(chunks)
+
+
+def _polygon_points(
+    points: list[list[float]], tx: float, ty_top: float
+) -> str:
+    return " ".join(
+        f"{round(x + tx, 2)},{round(ty_top - y, 2)}" for x, y in points
+    )
+
+
+def _node_rect(obj: dict) -> tuple[float, float, float, float]:
+    """Return (gx0, gy0, gx1, gy1) in Graphviz coordinates for a layout node."""
+    for op in obj.get("_ldraw_", []):
+        if op.get("op") in ("P", "p") and op.get("points"):
+            xs = [pt[0] for pt in op["points"]]
+            ys = [pt[1] for pt in op["points"]]
+            return min(xs), min(ys), max(xs), max(ys)
+    cx, cy = (float(v) for v in obj["pos"].split(","))
+    half_w = float(obj["width"]) * 36.0
+    half_h = float(obj["height"]) * 36.0
+    return cx - half_w, cy - half_h, cx + half_w, cy + half_h
+
+
+def build_layout_json(
+    chart_name: str,
+    chart: Chart,
+    dot_json: dict,
+    *,
+    char_aspect: float = 0.64,
+    cell_padding: int = 6,
+) -> dict:
+    """Combine TOML course metadata with Graphviz -Tjson geometry."""
+    bb = [float(v) for v in dot_json["bb"].split(",")]
+    bb_x0, bb_y0, bb_x1, bb_y1 = bb
+    tx = JSON_CANVAS_PAD - bb_x0
+    ty_top = bb_y1 + JSON_CANVAS_PAD
+    canvas_w = round(bb_x1 - bb_x0 + 2 * JSON_CANVAS_PAD, 2)
+    canvas_h = round(bb_y1 - bb_y0 + 2 * JSON_CANVAS_PAD, 2)
+
+    objects = dot_json.get("objects", [])
+    by_name: dict[str, dict] = {}
+    by_gvid: dict[int, dict] = {}
+    for obj in objects:
+        if "_gvid" in obj:
+            by_gvid[obj["_gvid"]] = obj
+        if "pos" in obj and "name" in obj:
+            by_name[obj["name"]] = obj
+
+    dual = _use_dual_timeline(list(chart.terms))
+    positions = ("top", "bottom") if dual else ("top",)
+
+    terms_out = []
+    term_node_names: set[str] = set()
+    for term in chart.terms:
+        headers = []
+        for position in positions:
+            node_name = _term_label_id(term, position)
+            term_node_names.add(node_name)
+            obj = by_name[node_name]
+            gx0, gy0, gx1, gy1 = _node_rect(obj)
+            headers.append(
+                {
+                    "position": position,
+                    "show_credits": position == "top",
+                    "x": round(gx0 + tx, 2),
+                    "y": round(ty_top - gy1, 2),
+                    "w": round(gx1 - gx0, 2),
+                    "h": round(gy1 - gy0, 2),
+                }
+            )
+        terms_out.append(
+            {
+                "name": term.name,
+                "credits": term.total_credits,
+                "headers": headers,
+            }
+        )
+
+    courses_out = []
+    for term in chart.terms:
+        for course in term.courses:
+            obj = by_name[course.node_id]
+            gx0, gy0, gx1, gy1 = _node_rect(obj)
+            group = chart.group_of(course)
+            header = (course.code, course.instructor_label, str(course.credits))
+            title_lines, _, _ = _course_title_lines(
+                header,
+                course.title,
+                wrap=True,
+                char_aspect=char_aspect,
+                cell_padding=cell_padding,
+            )
+            courses_out.append(
+                {
+                    "id": course.node_id,
+                    "code": course.code,
+                    "title": course.title,
+                    "title_lines": title_lines,
+                    "instructors": [
+                        {"given": ins.given, "family": ins.family}
+                        for ins in course.instructors
+                    ],
+                    "instructor_label": course.instructor_label,
+                    "credits": course.credits,
+                    "term": term.name,
+                    "group": group.name,
+                    "color": group.color,
+                    "prereqs": list(course.prereqs),
+                    "coreqs": list(course.coreqs),
+                    "x": round(gx0 + tx, 2),
+                    "y": round(ty_top - gy1, 2),
+                    "w": round(gx1 - gx0, 2),
+                    "h": round(gy1 - gy0, 2),
+                }
+            )
+
+    edges_out = []
+    timeline_edges_out = []
+    for edge in dot_json.get("edges", []):
+        if edge.get("style") == "invis":
+            continue
+        draw_ops = edge.get("_draw_", [])
+        hdraw_ops = edge.get("_hdraw_", [])
+        spline_ops = [op for op in draw_ops if op.get("op") in ("b", "B")]
+        arrow_ops = [op for op in hdraw_ops if op.get("op") in ("P", "p")]
+        if not spline_ops:
+            continue
+
+        d_str = " ".join(
+            _spline_path_d(op["points"], tx, ty_top) for op in spline_ops
+        )
+        arrow_str = (
+            _polygon_points(arrow_ops[0]["points"], tx, ty_top)
+            if arrow_ops
+            else ""
+        )
+        tail_name = by_gvid[edge["tail"]]["name"]
+        head_name = by_gvid[edge["head"]]["name"]
+
+        if tail_name in term_node_names and head_name in term_node_names:
+            timeline_edges_out.append({"d": d_str, "arrow": arrow_str})
+        else:
+            edges_out.append(
+                {
+                    "from": tail_name,
+                    "to": head_name,
+                    "is_coreq": edge.get("style") == "dashed",
+                    "d": d_str,
+                    "arrow": arrow_str,
+                }
+            )
+
+    groups_out = [
+        {
+            "name": g.name,
+            "color": g.color,
+            "dark_color": DARK_PALETTE.get(g.color, "#0e0e0e"),
+        }
+        for g in chart.groups
+    ]
+
+    return {
+        "name": chart_name,
+        "width": canvas_w,
+        "height": canvas_h,
+        "groups": groups_out,
+        "terms": terms_out,
+        "timeline_edges": timeline_edges_out,
+        "courses": courses_out,
+        "edges": edges_out,
+    }
+
+
+def _cairo_rgb(hex_color: str) -> str:
+    value = hex_color.lstrip("#")
+    parts = [
+        f"{int(value[i : i + 2], 16) / 2.55:.6f}".rstrip("0").rstrip(".") + "%"
+        for i in (0, 2, 4)
+    ]
+    return f"rgb({', '.join(parts)})"
+
+
+def _svg_stylesheet() -> str:
+    palette_rules = "\n".join(
+        f'    .flowchart-chart path[fill="{_cairo_rgb(light)}"] {{ fill: {dark}; }}'
+        for light, dark in DARK_PALETTE.items()
+    )
+    return (
+        "<style>\n"
+        "  .flowchart-chart { color-scheme: light dark; }\n"
+        "  @media (prefers-color-scheme: dark) {\n"
+        f'    .flowchart-chart g[fill="{_cairo_rgb(TEXT_COLOR)}"] {{ fill: #e8e8e8; }}\n'
+        f'    .flowchart-chart g[fill="{_cairo_rgb(MUTED_TEXT_COLOR)}"] {{ fill: #a8a8a8; }}\n'
+        f'    .flowchart-chart g[fill="{_cairo_rgb(EDGE_COLOR)}"] {{ fill: #999999; }}\n'
+        f'    .flowchart-chart g[fill="{_cairo_rgb(TIMELINE_COLOR)}"] {{ fill: #909090; }}\n'
+        f'    .flowchart-chart path[stroke="{_cairo_rgb(BORDER_COLOR)}"] {{ stroke: #7a7a7a; }}\n'
+        f'    .flowchart-chart path[fill="{_cairo_rgb(BORDER_COLOR)}"] {{ fill: #7a7a7a; }}\n'
+        f'    .flowchart-chart path[stroke="{_cairo_rgb(TIMELINE_COLOR)}"] {{ stroke: #6a6a6a; }}\n'
+        f'    .flowchart-chart path[fill="{_cairo_rgb(TIMELINE_COLOR)}"] {{ fill: #6a6a6a; }}\n'
+        f'    .flowchart-chart path[fill="{_cairo_rgb("#ffffff")}"] {{ fill: #0e0e0e; }}\n'
+        f"{palette_rules}\n"
+        "  }\n"
+        "</style>\n"
+    )
+
+
+def style_svg(raw_svg: str) -> str:
+    """Inject adaptive dark-mode CSS into Cairo SVG output."""
+    return re.sub(
+        r"(<svg\b[^>]*)(>)",
+        lambda m: f'{m.group(1)} class="flowchart-chart"{m.group(2)}\n{_svg_stylesheet()}',
+        raw_svg,
+        count=1,
+    )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Generate a Graphviz course flowchart from TOML course data."
+    )
+    parser.add_argument(
+        "--char-aspect",
+        type=float,
+        default=CHAR_ASPECT,
+        help="Glyph width / point-size ratio used to estimate cell widths.",
+    )
+    parser.add_argument(
+        "--cell-padding",
+        type=int,
+        default=CELL_PADDING,
+        help="HTML table cell padding in points.",
+    )
+    parser.add_argument(
+        "--no-legend",
+        action="store_true",
+        help="Omit the Graphviz legend (used for web JSON layout).",
+    )
+    parser.add_argument(
+        "--style-svg",
+        action="store_true",
+        help="Read Cairo SVG from stdin and inject adaptive dark-mode CSS.",
+    )
+    parser.add_argument(
+        "--to-json",
+        type=Path,
+        metavar="COURSES.toml",
+        help="Read Graphviz -Tjson from stdin and write clean layout JSON.",
+    )
+    parser.add_argument("courses", nargs="?", type=Path, help="Path to COURSES.toml")
+    args = parser.parse_args()
+
+    if args.style_svg:
+        sys.stdout.write(style_svg(sys.stdin.read()))
+        return
+
+    if args.to_json is not None:
+        try:
+            chart = load_chart(args.to_json)
+        except (DataError, tomllib.TOMLDecodeError) as error:
+            sys.exit(f"{args.to_json}: {error}")
+        dot_json = json.load(sys.stdin)
+        chart_name = args.to_json.stem.removeprefix("courses_")
+        payload = build_layout_json(chart_name, chart, dot_json)
+        json.dump(payload, sys.stdout, indent=2)
+        sys.stdout.write("\n")
+        return
+
+    if args.courses is None:
+        parser.error("COURSES.toml is required")
+
     try:
-        chart = load_chart(path)
+        chart = load_chart(args.courses)
         edges = resolve_edges(list(chart.terms))
     except (DataError, tomllib.TOMLDecodeError) as error:
-        sys.exit(f"{path}: {error}")
+        sys.exit(f"{args.courses}: {error}")
 
-    graph_name = path.stem.removeprefix("courses_")
-    sys.stdout.write(render_dot(graph_name, chart, edges))
+    graph_name = args.courses.stem.removeprefix("courses_")
+    sys.stdout.write(
+        render_dot(
+            graph_name,
+            chart,
+            edges,
+            char_aspect=args.char_aspect,
+            cell_padding=args.cell_padding,
+            include_legend=not args.no_legend,
+        )
+    )
 
 
 if __name__ == "__main__":

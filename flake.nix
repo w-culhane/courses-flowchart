@@ -18,7 +18,14 @@
         pkgs.python3
       ];
 
-      fontsConf = pkgs: pkgs.makeFontsConf { fontDirectories = [ (font pkgs) ]; };
+      fontsConf =
+        pkgs:
+        pkgs.makeFontsConf {
+          fontDirectories = [
+            (font pkgs)
+            pkgs.liberation_ttf
+          ];
+        };
     in
     {
       packages = forAllSystems (pkgs: {
@@ -37,7 +44,7 @@
 
           installPhase = ''
             runHook preInstall
-            install -Dm644 -t $out *.svg *.pdf
+            install -Dm644 -t $out *.svg *.pdf *.json
             runHook postInstall
           '';
         };
