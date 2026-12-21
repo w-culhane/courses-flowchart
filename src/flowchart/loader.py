@@ -84,8 +84,12 @@ def load_groups(data: dict) -> tuple[Group, ...]:
         raise DataError(f"at most {len(PALETTE)} groups are supported")
     seen: dict[str, str] = {}
     groups = []
+    names: set[str] = set()
     for raw_group, color in zip(raw_groups, PALETTE):
         name = raw_group["name"]
+        if name in names:
+            raise DataError(f"{name}: more than one group has this name")
+        names.add(name)
         subjects = tuple(raw_group.get("subjects", []))
         courses = tuple(raw_group.get("courses", []))
         if not subjects and not courses:
@@ -109,8 +113,12 @@ def load_terms(data: dict) -> list[Term]:
 
     occurrences: Counter[str] = Counter()
     terms: list[Term] = []
+    names: set[str] = set()
 
     for term_index, raw_term in enumerate(raw_terms):
+        if raw_term["name"] in names:
+            raise DataError(f"{raw_term['name']}: more than one term has this name")
+        names.add(raw_term["name"])
         courses: list[Course] = []
         for raw_course in raw_term.get("course", []):
             code = raw_course["code"]
@@ -149,6 +157,11 @@ def load_chart(path: Path) -> Chart:
     for term in chart.terms:
         for course in term.courses:
             chart.group_of(course)
+    codes = {course.code for term in chart.terms for course in term.courses}
+    for group in chart.groups:
+        for code in group.courses:
+            if code not in codes:
+                raise DataError(f"{group.name}: no course has the code {code}")
     return chart
 
 
@@ -163,6 +176,8 @@ def _lookup_requisite(
         raise DataError(f"{course.code}: unknown {kind} {target_code}")
     if len(matches) > 1:
         raise DataError(f"{course.code}: {kind} {target_code} is ambiguous")
+    if matches[0] is course:
+        raise DataError(f"{course.code}: course is its own {kind}")
     return matches[0]
 
 
@@ -176,6 +191,10 @@ def resolve_edges(terms: Sequence[Term]) -> list[Edge]:
     edges: list[Edge] = []
     for term in terms:
         for course in term.courses:
+            for code, count in Counter(course.prereqs + course.coreqs).items():
+                if count > 1:
+                    raise DataError(f"{course.code}: requisite {code} is listed twice")
+
             for code in course.exceptions:
                 if code not in course.prereqs:
                     raise DataError(f"{course.code}: exception {code} is not a prereq")

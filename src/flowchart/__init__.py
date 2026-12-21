@@ -29,7 +29,8 @@ Courses are colored by group, listed in the legend in order:
 
 A group takes whole subjects (the code before the space), single courses,
 or both; a course listed by code joins that group rather than its
-subject's. Every course must fall in one group.
+subject's. Every course must fall in one group, and every code listed must
+match a course. Group and term names must be unique.
 Instructors render as given initial and family name ("R. Anderson"); an
 empty list renders as "N/A". Prereqs are drawn solid and must come from an
 earlier term, unless listed in exceptions. Coreqs are drawn dashed and may

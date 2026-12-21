@@ -220,7 +220,6 @@ class TestResolveEdges(unittest.TestCase):
                                 "code": "A 2",
                                 "title": "A2",
                                 "credits": 3,
-                                "coreqs": ["A 1"],
                                 "prereqs": ["A 1"],
                                 "exceptions": ["A 1"],
                             },
@@ -246,7 +245,6 @@ class TestResolveEdges(unittest.TestCase):
             edges,
             [
                 Edge("A 1", "A 2", is_coreq=False),
-                Edge("A 1", "A 2", is_coreq=True),
                 Edge("A 2", "A 3", is_coreq=False),
                 Edge("A 1", "A 3", is_coreq=True),
             ],
@@ -394,6 +392,34 @@ class TestResolveEdges(unittest.TestCase):
         )
         with self.assertRaisesRegex(DataError, "is ambiguous"):
             resolve_edges(ambiguous_terms)
+
+    def load(self, text: str) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "courses.toml"
+            path.write_text(text, encoding="utf-8")
+            resolve_edges(load_chart(path).terms)
+
+    def test_ambiguous_or_mistyped_names_are_rejected(self) -> None:
+        group = '[[group]]\nname = "G"\nsubjects = ["A"]\n'
+        term = '[[term]]\nname = "Fall"\n'
+        course = '[[term.course]]\ncode = "A 1"\ntitle = "T"\ncredits = 3\n'
+        later = '[[term]]\nname = "Spring"\n' + course.replace("A 1", "A 2")
+        for text, message in (
+            (group + term + course + term, "Fall: more than one term"),
+            (group + group.replace('"A"', '"B"') + term, "G: more than one group"),
+            (group + 'courses = ["A 9"]\n' + term + course, "no course has the code A 9"),
+            (group + term + course + 'coreqs = ["A 1"]\n', "its own coreq"),
+            (
+                group + term + course + later + 'prereqs = ["A 1", "A 1"]\n',
+                "A 1 is listed twice",
+            ),
+            (
+                group + term + course + later + 'prereqs = ["A 1"]\ncoreqs = ["A 1"]\n',
+                "A 1 is listed twice",
+            ),
+        ):
+            with self.subTest(message), self.assertRaisesRegex(DataError, message):
+                self.load(text)
 
 
 if __name__ == "__main__":
