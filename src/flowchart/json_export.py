@@ -8,7 +8,7 @@ from .layout import (
     use_dual_timeline,
 )
 from .models import Chart
-from .theme import DARK_CANVAS, DARK_PALETTE
+from .theme import DARK_CANVAS, DARK_PALETTE, LINE_PALETTE
 
 JSON_CANVAS_PAD = 8.0
 
@@ -258,11 +258,14 @@ def build_layout_json(
             }
         )
 
+    # Lines from groups without line colors use the page's neutral color.
     groups_out = [
         {
             "name": g.name,
             "color": g.color,
             "dark_color": g.dark_color or DARK_PALETTE.get(g.color, DARK_CANVAS),
+            "line_color": LINE_PALETTE.get(g.color, (None, None))[0],
+            "dark_line_color": LINE_PALETTE.get(g.color, (None, None))[1],
         }
         for g in chart.groups
     ]

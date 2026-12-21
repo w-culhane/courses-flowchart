@@ -118,6 +118,8 @@ class TestJsonExport(unittest.TestCase):
                     "name": "CS",
                     "color": "#b3d5e8",
                     "dark_color": DARK_PALETTE["#b3d5e8"],
+                    "line_color": "#0072b2",
+                    "dark_line_color": "#6cb4e4",
                 }
             ],
         )
