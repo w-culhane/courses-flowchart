@@ -12,7 +12,8 @@ from .models import Chart
 Point = tuple[float, float]
 Rect = tuple[float, float, float, float]
 
-SAMPLES_PER_CURVE = 16
+SAMPLES_PER_CURVE = 16  # Enough to count crossings.
+SAMPLE_SPACING = 3.0  # Most points between samples when measuring clearance.
 CROWDING_CELL = 6.0
 COMFORTABLE_CLEARANCE = 8.0
 
@@ -34,7 +35,7 @@ class Quality:
             + 4 * self.tangles
             + 8 * self.detour
             + 3 * max(0.0, COMFORTABLE_CLEARANCE - self.clearance)
-            + 0.15 * self.crowding
+            + 0.04 * self.crowding
             + self.height / 100
         )
 
@@ -57,8 +58,8 @@ class Quality:
         )
 
 
-def _sample_edge(edge: dict) -> list[Point]:
-    """Flatten an edge's Bezier curves into a polyline."""
+def _sample_edge(edge: dict, spacing: float | None = None) -> list[Point]:
+    """Flatten an edge's Bezier curves, with samples at most spacing apart if given."""
     points: list[Point] = []
     for op in edge.get("_draw_", []):
         if op["op"] not in ("b", "B"):
@@ -66,8 +67,13 @@ def _sample_edge(edge: dict) -> list[Point]:
         controls = op["points"]
         for start in range(0, len(controls) - 3, 3):
             curve = controls[start : start + 4]
-            for step in range(SAMPLES_PER_CURVE):
-                t = step / SAMPLES_PER_CURVE
+            steps = SAMPLES_PER_CURVE
+            if spacing is not None:
+                # A cubic never moves faster than 3 times its longest control leg.
+                longest = max(math.dist(p, q) for p, q in zip(curve, curve[1:]))
+                steps = max(steps, math.ceil(3 * longest / spacing))
+            for step in range(steps):
+                t = step / steps
                 u = 1 - t
                 weights = (u**3, 3 * u * u * t, 3 * u * t * t, t**3)
                 points.append(
@@ -118,6 +124,23 @@ def _distance(point: Point, rect: Rect) -> float:
     return math.hypot(dx, dy)
 
 
+def _clearance(
+    lines: list[tuple[str, str, list[Point]]], boxes: Mapping[str, Rect]
+) -> float:
+    """Find the least distance from any line to a box it does not connect."""
+    least = math.inf
+    for tail, head, points in lines:
+        x0, y0, x1, y1 = _bounds(points)
+        for name, rect in boxes.items():
+            if name in (tail, head):
+                continue
+            dx = max(rect[0] - x1, 0.0, x0 - rect[2])
+            dy = max(rect[1] - y1, 0.0, y0 - rect[3])
+            if math.hypot(dx, dy) < least:
+                least = min(least, min(_distance(point, rect) for point in points))
+    return least
+
+
 def _detour(points: list[Point]) -> float:
     length = sum(math.dist(a, b) for a, b in zip(points, points[1:]))
     return length / max(1.0, math.dist(points[0], points[-1])) - 1
@@ -138,6 +161,7 @@ def measure(chart: Chart, dot_json: dict) -> Quality:
         for position in ("top", "bottom")
     }
     lines = []
+    dense_lines = []
     for edge in dot_json.get("edges", []):
         tail, head = names[edge["tail"]], names[edge["head"]]
         if edge.get("style") == "invis" or tail in labels:
@@ -145,6 +169,7 @@ def measure(chart: Chart, dot_json: dict) -> Quality:
         points = _sample_edge(edge)
         if points:
             lines.append((tail, head, points))
+            dense_lines.append((tail, head, _sample_edge(edge, SAMPLE_SPACING)))
 
     crossings = tangles = 0
     for (tail_a, head_a, a), (tail_b, head_b, b) in combinations(lines, 2):
@@ -155,19 +180,8 @@ def measure(chart: Chart, dot_json: dict) -> Quality:
         elif count > 1:
             tangles += count - 1
 
-    clearance = min(
-        (
-            _distance(point, rect)
-            for tail, head, points in lines
-            for name, rect in boxes.items()
-            if name not in (tail, head)
-            for point in points
-        ),
-        default=math.inf,
-    )
-
     cells: dict[tuple[int, int], set[int]] = {}
-    for index, (_, _, points) in enumerate(lines):
+    for index, (_, _, points) in enumerate(dense_lines):
         for x, y in points:
             cell = (int(x // CROWDING_CELL), int(y // CROWDING_CELL))
             cells.setdefault(cell, set()).add(index)
@@ -176,7 +190,7 @@ def measure(chart: Chart, dot_json: dict) -> Quality:
         crossings=crossings,
         tangles=tangles,
         detour=sum(_detour(points) for _, _, points in lines),
-        clearance=clearance,
+        clearance=_clearance(dense_lines, boxes),
         crowding=sum(len(members) - 1 for members in cells.values()),
         height=float(dot_json["bb"].split(",")[3]),
     )

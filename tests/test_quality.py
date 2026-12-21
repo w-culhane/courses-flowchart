@@ -65,6 +65,15 @@ class TestQuality(unittest.TestCase):
         self.assertGreaterEqual(quality.tangles, 1)
         self.assertGreater(quality.detour, 0.1)
 
+    def test_clearance_sees_boxes_between_coarse_samples(self) -> None:
+        # Coarse samples on this line are 125 pt apart; the box sits between two.
+        dot_json = geometry(
+            {"A": (0, 0), "B": (2000, 0), "C": (1062, 6)},
+            [("A", "B", straight(0, 0, 2000, 0))],
+        )
+        quality = measure(chart_of(*"ABC"), dot_json)
+        self.assertAlmostEqual(quality.clearance, 1, places=6)
+
     def test_invisible_and_timeline_edges_are_ignored(self) -> None:
         dot_json = geometry(
             {"A": (0, 0), "B": (100, 0), "Fall (top)": (0, 50)},
