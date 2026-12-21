@@ -485,6 +485,8 @@ def _box_table(
             "</TR>"
             f'<TR><TD COLSPAN="2"><FONT POINT-SIZE="{title_fs}" COLOR="{TEXT_COLOR}">'
             f"{title_html}</FONT></TD></TR>"
+            f'<TR><TD COLSPAN="2"><FONT POINT-SIZE="10" COLOR="{MUTED_TEXT_COLOR}">'
+            f"{html.escape(instructor)}</FONT></TD></TR>"
             "</TABLE>"
         )
 
