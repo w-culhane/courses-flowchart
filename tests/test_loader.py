@@ -421,6 +421,16 @@ class TestResolveEdges(unittest.TestCase):
             with self.subTest(message), self.assertRaisesRegex(DataError, message):
                 self.load(text)
 
+    def test_repeat_suffixes_skip_real_course_codes(self) -> None:
+        courses = [
+            {"code": code, "title": "T", "credits": 3}
+            for code in ("A 1", "A 1", "A 1-1")
+        ]
+        terms = load_terms({"term": [{"name": "Fall", "course": courses}]})
+        self.assertEqual(
+            [course.node_id for course in terms[0].courses], ["A 1-2", "A 1-3", "A 1-1"]
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

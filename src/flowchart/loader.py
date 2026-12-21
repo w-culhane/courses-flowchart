@@ -122,9 +122,12 @@ def load_terms(data: dict) -> list[Term]:
         courses: list[Course] = []
         for raw_course in raw_term.get("course", []):
             code = raw_course["code"]
-            occurrences[code] += 1
-            # Suffix node IDs when the same course code appears more than once.
-            node_id = code if code_counts[code] == 1 else f"{code}-{occurrences[code]}"
+            node_id = code
+            # Suffix node IDs when the same course code appears more than once,
+            # skipping any that are another course's code.
+            while code_counts[code] > 1 and node_id in code_counts:
+                occurrences[code] += 1
+                node_id = f"{code}-{occurrences[code]}"
 
             instructors = tuple(
                 Instructor(given=entry["given"], family=entry["family"])
