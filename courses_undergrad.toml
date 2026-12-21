@@ -1,4 +1,4 @@
-# Course data for flowchart.py; see its docstring for the format.
+# Course data for flowchart; see src/flowchart/__init__.py for the format.
 
 [[group]]
 name = "Computer engineering"

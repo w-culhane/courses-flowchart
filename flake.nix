@@ -54,6 +54,7 @@
         default = pkgs.mkShellNoCC {
           packages = tools pkgs;
           FONTCONFIG_FILE = fontsConf pkgs;
+          PYTHONPATH = "src";
         };
       });
 

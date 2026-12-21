@@ -1,0 +1,204 @@
+"""Convert Graphviz -Tjson geometry and course metadata into web layout JSON."""
+
+from .layout import course_title_lines, font_sizes, term_label_id, use_dual_timeline
+from .models import Chart
+from .theme import DARK_PALETTE
+
+JSON_CANVAS_PAD = 8.0
+
+
+def _spline_path_d(
+    points: list[list[float]], tx: float, ty_top: float
+) -> str:
+    """Convert Graphviz cubic Bezier control points into an SVG path 'd' string."""
+    if not points:
+        return ""
+    pts = [(round(x + tx, 2), round(ty_top - y, 2)) for x, y in points]
+    chunks = [f"M {pts[0][0]} {pts[0][1]}"]
+    idx = 1
+    while idx + 2 < len(pts):
+        p1, p2, p3 = pts[idx], pts[idx + 1], pts[idx + 2]
+        chunks.append(f"C {p1[0]} {p1[1]} {p2[0]} {p2[1]} {p3[0]} {p3[1]}")
+        idx += 3
+    while idx < len(pts):
+        chunks.append(f"L {pts[idx][0]} {pts[idx][1]}")
+        idx += 1
+    return " ".join(chunks)
+
+
+def _polygon_points(
+    points: list[list[float]], tx: float, ty_top: float
+) -> str:
+    return " ".join(
+        f"{round(x + tx, 2)},{round(ty_top - y, 2)}" for x, y in points
+    )
+
+
+def _node_rect(obj: dict) -> tuple[float, float, float, float]:
+    """Return (gx0, gy0, gx1, gy1) in Graphviz coordinates for a layout node."""
+    for op in obj.get("_ldraw_", []):
+        if op.get("op") in ("P", "p") and op.get("points"):
+            xs = [pt[0] for pt in op["points"]]
+            ys = [pt[1] for pt in op["points"]]
+            return min(xs), min(ys), max(xs), max(ys)
+    cx, cy = (float(v) for v in obj["pos"].split(","))
+    half_w = float(obj["width"]) * 36.0
+    half_h = float(obj["height"]) * 36.0
+    return cx - half_w, cy - half_h, cx + half_w, cy + half_h
+
+
+def build_layout_json(
+    chart_name: str,
+    chart: Chart,
+    dot_json: dict,
+    *,
+    char_aspect: float = 0.62,
+    cell_padding: int = 5,
+    max_title_width: int = 21,
+    compact: bool = True,
+) -> dict:
+    """Combine TOML course metadata with Graphviz -Tjson geometry."""
+    bb = [float(v) for v in dot_json["bb"].split(",")]
+    bb_x0, bb_y0, bb_x1, bb_y1 = bb
+    tx = JSON_CANVAS_PAD - bb_x0
+    ty_top = bb_y1 + JSON_CANVAS_PAD
+    canvas_w = round(bb_x1 - bb_x0 + 2 * JSON_CANVAS_PAD, 2)
+    canvas_h = round(bb_y1 - bb_y0 + 2 * JSON_CANVAS_PAD, 2)
+
+    objects = dot_json.get("objects", [])
+    by_name: dict[str, dict] = {}
+    by_gvid: dict[int, dict] = {}
+    for obj in objects:
+        if "_gvid" in obj:
+            by_gvid[obj["_gvid"]] = obj
+        if "pos" in obj and "name" in obj:
+            by_name[obj["name"]] = obj
+
+    dual = use_dual_timeline(chart.terms)
+    positions = ("top", "bottom") if dual else ("top",)
+
+    terms_out = []
+    term_node_names: set[str] = set()
+    for term in chart.terms:
+        headers = []
+        for position in positions:
+            node_name = term_label_id(term, position)
+            term_node_names.add(node_name)
+            obj = by_name[node_name]
+            gx0, gy0, gx1, gy1 = _node_rect(obj)
+            headers.append(
+                {
+                    "position": position,
+                    "show_credits": position == "top",
+                    "x": round(gx0 + tx, 2),
+                    "y": round(ty_top - gy1, 2),
+                    "w": round(gx1 - gx0, 2),
+                    "h": round(gy1 - gy0, 2),
+                }
+            )
+        terms_out.append(
+            {
+                "name": term.name,
+                "credits": term.total_credits,
+                "headers": headers,
+            }
+        )
+
+    code_fs, title_fs, meta_fs = font_sizes(compact)
+    courses_out = []
+    for term in chart.terms:
+        for course in term.courses:
+            obj = by_name[course.node_id]
+            gx0, gy0, gx1, gy1 = _node_rect(obj)
+            group = chart.group_of(course)
+            header = (course.code, course.instructor_label, str(course.credits))
+            title_lines, _, _ = course_title_lines(
+                header,
+                course.title,
+                wrap=True,
+                char_aspect=char_aspect,
+                cell_padding=cell_padding,
+                max_title_width=max_title_width,
+                code_font_size=code_fs,
+                title_font_size=title_fs,
+                meta_font_size=meta_fs,
+            )
+            courses_out.append(
+                {
+                    "id": course.node_id,
+                    "code": course.code,
+                    "title": course.title,
+                    "title_lines": title_lines,
+                    "instructors": [
+                        {"given": ins.given, "family": ins.family}
+                        for ins in course.instructors
+                    ],
+                    "instructor_label": course.instructor_label,
+                    "credits": course.credits,
+                    "term": term.name,
+                    "group": group.name,
+                    "color": group.color,
+                    "prereqs": list(course.prereqs),
+                    "coreqs": list(course.coreqs),
+                    "x": round(gx0 + tx, 2),
+                    "y": round(ty_top - gy1, 2),
+                    "w": round(gx1 - gx0, 2),
+                    "h": round(gy1 - gy0, 2),
+                }
+            )
+
+    edges_out = []
+    timeline_edges_out = []
+    for edge in dot_json.get("edges", []):
+        if edge.get("style") == "invis":
+            continue
+        draw_ops = edge.get("_draw_", [])
+        hdraw_ops = edge.get("_hdraw_", [])
+        spline_ops = [op for op in draw_ops if op.get("op") in ("b", "B")]
+        arrow_ops = [op for op in hdraw_ops if op.get("op") in ("P", "p")]
+        if not spline_ops:
+            continue
+
+        d_str = " ".join(
+            _spline_path_d(op["points"], tx, ty_top) for op in spline_ops
+        )
+        arrow_str = (
+            _polygon_points(arrow_ops[0]["points"], tx, ty_top)
+            if arrow_ops
+            else ""
+        )
+        tail_name = by_gvid[edge["tail"]]["name"]
+        head_name = by_gvid[edge["head"]]["name"]
+
+        if tail_name in term_node_names and head_name in term_node_names:
+            timeline_edges_out.append({"d": d_str, "arrow": arrow_str})
+        else:
+            edges_out.append(
+                {
+                    "from": tail_name,
+                    "to": head_name,
+                    "is_coreq": edge.get("style") == "dashed",
+                    "d": d_str,
+                    "arrow": arrow_str,
+                }
+            )
+
+    groups_out = [
+        {
+            "name": g.name,
+            "color": g.color,
+            "dark_color": DARK_PALETTE.get(g.color, "#0e0e0e"),
+        }
+        for g in chart.groups
+    ]
+
+    return {
+        "name": chart_name,
+        "width": canvas_w,
+        "height": canvas_h,
+        "groups": groups_out,
+        "terms": terms_out,
+        "timeline_edges": timeline_edges_out,
+        "courses": courses_out,
+        "edges": edges_out,
+    }

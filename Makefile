@@ -5,6 +5,11 @@ JSON_FONT := Liberation Mono
 DOTARGS := -Gpad=0.5 -Nfontname="$(FONT)" -Efontname="$(FONT)" -Gfontname="$(FONT)"
 JSON_DOTARGS := -Gpad=0 -Nfontname="$(JSON_FONT)" -Efontname="$(JSON_FONT)" -Gfontname="$(JSON_FONT)"
 
+SRC_DIR := src
+PYTHON := PYTHONPATH=$(SRC_DIR) python3
+FLOWCHART := $(PYTHON) -m flowchart
+PY_SOURCES := $(wildcard $(SRC_DIR)/flowchart/*.py)
+
 SOURCES := $(wildcard courses_*.toml)
 
 GVS := $(SOURCES:%.toml=%.gv)
@@ -26,22 +31,22 @@ json: $(JSONS)
 %.pdf: %.gv
 	dot $< -Tpdf:cairo $(DOTARGS) -o $@
 
-%.svg: %.gv flowchart.py
-	dot $< -Tsvg:cairo $(DOTARGS) | python3 flowchart.py --style-svg > $@.tmp
+%.svg: %.gv $(PY_SOURCES)
+	dot $< -Tsvg:cairo $(DOTARGS) | $(FLOWCHART) --style-svg > $@.tmp
 	mv $@.tmp $@
 
 JSON_PYARGS := --compact --char-aspect 0.60 --cell-padding 4 --max-title-width 21 --ranksep 0.30 --nodesep 0.25 --no-legend
 
-%.json: %.json.gv %.toml flowchart.py
-	dot $< -Tjson $(JSON_DOTARGS) | python3 flowchart.py $(JSON_PYARGS) --to-json $*.toml > $@.tmp
+%.json: %.json.gv %.toml $(PY_SOURCES)
+	dot $< -Tjson $(JSON_DOTARGS) | $(FLOWCHART) $(JSON_PYARGS) --to-json $*.toml > $@.tmp
 	mv $@.tmp $@
 
-%.gv: %.toml flowchart.py
-	python3 flowchart.py $< > $@.tmp
+%.gv: %.toml $(PY_SOURCES)
+	$(FLOWCHART) $< > $@.tmp
 	mv $@.tmp $@
 
-%.json.gv: %.toml flowchart.py
-	python3 flowchart.py $(JSON_PYARGS) $< > $@.tmp
+%.json.gv: %.toml $(PY_SOURCES)
+	$(FLOWCHART) $(JSON_PYARGS) $< > $@.tmp
 	mv $@.tmp $@
 
 clean:

@@ -1,0 +1,8 @@
+[project]
+name = "courses-flowchart"
+version = "0.1.0"
+description = "Generate Graphviz course flowcharts from TOML course data"
+requires-python = ">=3.11"
+
+[project.scripts]
+flowchart = "flowchart.cli:main"

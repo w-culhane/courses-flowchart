@@ -1,0 +1,63 @@
+"""Generate a Graphviz course flowchart from TOML course data.
+
+Usage: python3 -m flowchart data/courses_grad.toml > build/courses_grad.gv
+
+Terms are listed in order, each with the courses taken that term:
+
+    [[term]]
+    name = "Fall 2022"
+
+    [[term.course]]
+    code = "ECHM 411R"
+    title = "Chemical Engineering Design 1"
+    instructors = [{ given = "Ryan", family = "Anderson" }]
+    credits = 3
+    prereqs = ["ECHM 321", "ECHM 322", "ECHM 323", "ECHM 328"]
+    coreqs = ["EGEN 310R"]
+    exceptions = ["ECHM 328"]
+
+Courses are colored by group, listed in the legend in order:
+
+    [[group]]
+    name = "Chemical engineering"
+    subjects = ["ECHM", "EBIO"]
+
+    [[group]]
+    name = "Computer architecture"
+    courses = ["ECE 506", "ECE 563"]
+
+A group takes whole subjects (the code before the space), single courses,
+or both; a course listed by code joins that group rather than its
+subject's. Every course must fall in one group.
+Groups take palette colors in order unless they set color (any Graphviz
+color, such as "white" or "#e0e0e0").
+Instructors render as given initial and family name ("R. Anderson"); an
+empty list renders as "N/A". Prereqs are drawn solid and must come from an
+earlier term, unless listed in exceptions. Coreqs are drawn dashed and may
+come from the same or an earlier term. Term credit totals are computed.
+"""
+
+from .dot import format_course_label, render_dot
+from .json_export import build_layout_json
+from .loader import load_chart, load_groups, load_terms, resolve_edges, validate_data
+from .models import Chart, Course, DataError, Edge, Group, Instructor, Term
+from .svg import style_svg
+
+__all__ = [
+    "Chart",
+    "Course",
+    "DataError",
+    "Edge",
+    "Group",
+    "Instructor",
+    "Term",
+    "build_layout_json",
+    "format_course_label",
+    "load_chart",
+    "load_groups",
+    "load_terms",
+    "render_dot",
+    "resolve_edges",
+    "style_svg",
+    "validate_data",
+]
