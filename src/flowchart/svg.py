@@ -31,7 +31,9 @@ def _svg_stylesheet(dark_fills: Mapping[str, str]) -> str:
     return (
         "<style>\n"
         "  .flowchart-chart { color-scheme: light dark; }\n"
+        "  .flowchart-page { fill: #ffffff; }\n"
         "  @media (prefers-color-scheme: dark) {\n"
+        f"    .flowchart-page {{ fill: {DARK_CANVAS}; }}\n"
         f'    .flowchart-chart g[fill="{_cairo_rgb(TEXT_COLOR)}"] {{ fill: #e8e8e8; }}\n'
         f'    .flowchart-chart g[fill="{_cairo_rgb(MUTED_TEXT_COLOR)}"] {{ fill: #a8a8a8; }}\n'
         f'    .flowchart-chart g[fill="{_cairo_rgb(EDGE_COLOR)}"] {{ fill: #999999; }}\n'
@@ -48,14 +50,16 @@ def _svg_stylesheet(dark_fills: Mapping[str, str]) -> str:
 
 
 def style_svg(raw_svg: str, dark_fills: Mapping[str, str] | None = None) -> str:
-    """Inject adaptive dark-mode CSS into Cairo SVG output.
+    """Inject adaptive dark-mode CSS and a page background into Cairo SVG output.
 
     dark_fills maps hex fills to dark replacements, beyond the built-in palette.
     """
     stylesheet = _svg_stylesheet(dark_fills or {})
+    # Text turns light in dark mode, so it cannot rely on the page behind it.
+    page = '<rect class="flowchart-page" width="100%" height="100%" fill="#ffffff"/>\n'
     styled, count = re.subn(
         r"(<svg\b[^>]*)(>)",
-        lambda m: f'{m.group(1)} class="flowchart-chart"{m.group(2)}\n{stylesheet}',
+        lambda m: f'{m.group(1)} class="flowchart-chart"{m.group(2)}\n{stylesheet}{page}',
         raw_svg,
         count=1,
     )

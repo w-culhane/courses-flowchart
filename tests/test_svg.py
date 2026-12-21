@@ -27,6 +27,11 @@ class TestSvgStyling(unittest.TestCase):
         selector = f'path[fill="{_cairo_rgb("#ffffe0")}"]'
         self.assertIn(f"{selector} {{ fill: #3a3a10; }}", styled)
 
+    def test_page_background_follows_the_theme(self) -> None:
+        styled = style_svg("<svg><g/></svg>")
+        self.assertLess(styled.index('<rect class="flowchart-page"'), styled.index("<g/>"))
+        self.assertIn(".flowchart-page { fill: #0e0e0e; }", styled)
+
     def test_input_without_svg_is_rejected(self) -> None:
         with self.assertRaisesRegex(ValueError, "no <svg>"):
             style_svg("")
