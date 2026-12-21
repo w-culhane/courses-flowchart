@@ -86,6 +86,13 @@ credits = 3
                 main([str(bad_path)])
             self.assertIn(str(bad_path), str(ctx.exception))
 
+    def test_style_svg_rejects_empty_input(self) -> None:
+        with (
+            patch("sys.stdin", io.StringIO("")),
+            self.assertRaisesRegex(SystemExit, "no <svg>"),
+        ):
+            main(["--style-svg"])
+
 
 if __name__ == "__main__":
     unittest.main()

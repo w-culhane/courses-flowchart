@@ -22,6 +22,10 @@ class TestSvgStyling(unittest.TestCase):
         for dark_hex in DARK_PALETTE.values():
             self.assertIn(dark_hex, styled)
 
+    def test_input_without_svg_is_rejected(self) -> None:
+        with self.assertRaisesRegex(ValueError, "no <svg>"):
+            style_svg("")
+
 
 if __name__ == "__main__":
     unittest.main()

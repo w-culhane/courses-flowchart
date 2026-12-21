@@ -1,5 +1,9 @@
 .PHONY: all clean pdf svg json test check-layout tune
 
+# Fail a recipe when any command in its pipe fails, not just the last.
+SHELL := bash
+.SHELLFLAGS := -o pipefail -c
+
 FONT := Iosevka Curly Slab
 JSON_FONT := Liberation Mono
 DOTARGS := -Gpad=0.5 -Nfontname="$(FONT)" -Efontname="$(FONT)" -Gfontname="$(FONT)"

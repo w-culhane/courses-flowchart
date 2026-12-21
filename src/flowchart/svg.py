@@ -47,9 +47,12 @@ def _svg_stylesheet() -> str:
 
 def style_svg(raw_svg: str) -> str:
     """Inject adaptive dark-mode CSS into Cairo SVG output."""
-    return re.sub(
+    styled, count = re.subn(
         r"(<svg\b[^>]*)(>)",
         lambda m: f'{m.group(1)} class="flowchart-chart"{m.group(2)}\n{_svg_stylesheet()}',
         raw_svg,
         count=1,
     )
+    if not count:
+        raise ValueError("input has no <svg> element")
+    return styled

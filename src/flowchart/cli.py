@@ -131,7 +131,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     if args.style_svg:
-        sys.stdout.write(style_svg(sys.stdin.read()))
+        try:
+            sys.stdout.write(style_svg(sys.stdin.read()))
+        except ValueError as error:
+            sys.exit(f"--style-svg: {error}")
         return
 
     courses = args.check or args.to_json or args.courses
