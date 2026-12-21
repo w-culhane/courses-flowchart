@@ -4,10 +4,11 @@ Usage: python3 -m flowchart.tune COURSES.toml LAYOUT.toml \\
            --variant FONT "FLOWCHART ARGS" [--variant ...]
 
 Each variant is one rendering of the chart; orders are scored on all of them.
+Orders that break fewer layout limits always win; the score decides ties.
 """
 
 import argparse
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, replace
 from functools import partial
@@ -44,12 +45,18 @@ class Variant:
 class Candidate:
     order: Order
     qualities: tuple[Quality, ...] = ()
+    problems: tuple[str, ...] = ()
 
     @property
     def score(self) -> float:
         if not self.qualities:
             return math.inf
         return sum(quality.score for quality in self.qualities)
+
+    @property
+    def rank(self) -> tuple[float, float]:
+        """Sort key: broken limits first, then score; failed layouts go last."""
+        return (len(self.problems) if self.qualities else math.inf, self.score)
 
 
 def order_of(chart: Chart) -> Order:
@@ -83,7 +90,12 @@ def run_dot(source: str, font: str) -> dict | None:
     return json.loads(result.stdout) if result.returncode == 0 else None
 
 
-def evaluate(chart: Chart, variants: Sequence[Variant], order: Order) -> Candidate:
+def evaluate(
+    chart: Chart,
+    variants: Sequence[Variant],
+    limits: Mapping[str, float],
+    order: Order,
+) -> Candidate:
     """Lay out one order in every variant; a failed layout scores infinity."""
     ordered = reorder(chart, order)
     qualities = []
@@ -92,7 +104,12 @@ def evaluate(chart: Chart, variants: Sequence[Variant], order: Order) -> Candida
         if geometry is None:
             return Candidate(order)
         qualities.append(measure(ordered, geometry))
-    return Candidate(order, tuple(qualities))
+    problems = [
+        f"{variant.font}: {problem}"
+        for variant, quality in zip(variants, qualities)
+        for problem in quality.violations(limits)
+    ]
+    return Candidate(order, tuple(qualities), tuple(problems))
 
 
 def propose(chart: Chart, variant: Variant, seed: int) -> Order:
@@ -134,7 +151,7 @@ def mutate(order: Order, rng: random.Random) -> Order:
 def select(candidates: Sequence[Candidate]) -> list[Candidate]:
     """Keep the best few distinct orders, preferring earlier ones on ties."""
     kept: list[Candidate] = []
-    for candidate in sorted(candidates, key=lambda c: c.score):
+    for candidate in sorted(candidates, key=lambda c: c.rank):
         if all(candidate.order != other.order for other in kept):
             kept.append(candidate)
     return kept[:SURVIVORS]
@@ -143,6 +160,7 @@ def select(candidates: Sequence[Candidate]) -> list[Candidate]:
 def search(
     chart: Chart,
     variants: Sequence[Variant],
+    limits: Mapping[str, float],
     *,
     seconds: float,
     seed: int,
@@ -153,7 +171,7 @@ def search(
     start = time.monotonic()
     batch = 2 * jobs
     with ProcessPoolExecutor(jobs) as pool:
-        score = partial(evaluate, chart, variants)
+        score = partial(evaluate, chart, variants, limits)
         current = pool.submit(score, order_of(chart)).result()
         if not current.qualities:
             raise RuntimeError("dot could not lay out the current chart")
@@ -190,7 +208,12 @@ def main(argv: Sequence[str] | None = None) -> None:
         text = args.layout.read_text(encoding="utf-8")
         replace_order(text, {})  # Reject an unwritable layout before searching.
         current, best = search(
-            chart, variants, seconds=args.seconds, seed=args.seed, jobs=args.jobs
+            chart,
+            variants,
+            presentation.limits,
+            seconds=args.seconds,
+            seed=args.seed,
+            jobs=args.jobs,
         )
     except (DataError, tomllib.TOMLDecodeError, RuntimeError) as error:
         sys.exit(f"{args.layout}: {error}")
@@ -199,7 +222,11 @@ def main(argv: Sequence[str] | None = None) -> None:
         print(f"{label}: score {candidate.score:.1f}")
         for quality in candidate.qualities:
             print(f"    {quality}")
-    if best.score >= current.score:
+    if best.problems:
+        print("The best order still breaks limits:")
+        for problem in best.problems:
+            print(f"    {problem}")
+    if best.rank >= current.rank:
         print("No better order found; layout file unchanged.")
         return
     args.layout.write_text(replace_order(text, best.order), encoding="utf-8")

@@ -108,6 +108,13 @@ class TestTuneHelpers(unittest.TestCase):
         failed = Candidate({"Fall": ("B",)})
         self.assertEqual(select([failed, good, good]), [good, failed])
 
+    def test_select_prefers_orders_within_limits(self) -> None:
+        quality = Quality(1, 0, 0, 9, 0, 0)
+        within = Candidate({"Fall": ("A",)}, (quality, quality))
+        broken = Candidate({"Fall": ("B",)}, (quality,), ("tangles 1 is over 0",))
+        self.assertLess(broken.score, within.score)
+        self.assertEqual(select([broken, within]), [within, broken])
+
 
 if __name__ == "__main__":
     unittest.main()
