@@ -86,6 +86,10 @@ credits = 3
                 main([str(bad_path)])
             self.assertIn(str(bad_path), str(ctx.exception))
 
+    def test_missing_file_exits_with_message(self) -> None:
+        with self.assertRaisesRegex(SystemExit, "nope.toml: No such file"):
+            main(["nope.toml"])
+
     def test_style_svg_rejects_empty_input(self) -> None:
         with (
             patch("sys.stdin", io.StringIO("")),

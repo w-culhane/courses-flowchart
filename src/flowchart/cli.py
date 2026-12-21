@@ -124,6 +124,8 @@ def _load(courses: Path, layout: Path | None) -> tuple[Chart, Presentation]:
         return apply_presentation(chart, presentation), presentation
     except (DataError, tomllib.TOMLDecodeError) as error:
         sys.exit(f"{path}: {error}")
+    except OSError as error:
+        sys.exit(f"{path}: {error.strerror}")
 
 
 def main(argv: Sequence[str] | None = None) -> None:
