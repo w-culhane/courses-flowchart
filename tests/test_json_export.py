@@ -190,6 +190,10 @@ class TestJsonExport(unittest.TestCase):
         for edge in payload["edges"]:
             self.assertIn(" L ", edge["d"])
             self.assertTrue(edge["arrow"])
+        self.assertEqual(
+            payload["junctions"],
+            [{"from": "CS 101", "group": "CS", "x": 158.0, "y": 68.0}],
+        )
 
 
 if __name__ == "__main__":

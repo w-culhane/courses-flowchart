@@ -207,18 +207,27 @@ def build_layout_json(
                 )
             )
 
+    course_group = {c["id"]: c["group"] for c in courses_out}
+    junction_groups: dict[str, tuple[str, str]] = {}
+
     for tail_name, head_name, is_coreq, point_lists, arrow_str in pending_course_edges:
         if tail_name.startswith(BUS_NODE_PREFIX):
             chain_segments = [point_lists]
+            visited_buses = [tail_name]
             cur = tail_name
             while cur.startswith(BUS_NODE_PREFIX) and cur in bus_trunks:
                 parent, parent_points = bus_trunks[cur]
                 chain_segments.append(parent_points)
                 cur = parent
+                if cur.startswith(BUS_NODE_PREFIX):
+                    visited_buses.append(cur)
             chain_segments.reverse()
             flat_segments = [pts for seg in chain_segments for pts in seg]
             origin = cur
             d_str = _join_spline_segments(flat_segments, tx, ty_top)
+            target_group = course_group.get(head_name, "")
+            for bus_id in visited_buses:
+                junction_groups.setdefault(bus_id, (origin, target_group))
         else:
             origin = tail_name
             d_str = " ".join(
@@ -231,6 +240,21 @@ def build_layout_json(
                 "is_coreq": is_coreq,
                 "d": d_str,
                 "arrow": arrow_str,
+            }
+        )
+
+    junctions_out = []
+    for bus_id, (origin, target_group) in junction_groups.items():
+        obj = by_name.get(bus_id)
+        if obj is None or "pos" not in obj:
+            continue
+        bx, by = (float(v) for v in obj["pos"].split(","))
+        junctions_out.append(
+            {
+                "from": origin,
+                "group": target_group,
+                "x": round(bx + tx, 2),
+                "y": round(ty_top - by, 2),
             }
         )
 
@@ -252,4 +276,5 @@ def build_layout_json(
         "timeline_edges": timeline_edges_out,
         "courses": courses_out,
         "edges": edges_out,
+        "junctions": junctions_out,
     }
