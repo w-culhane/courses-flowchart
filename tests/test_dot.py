@@ -23,6 +23,13 @@ class TestLayoutAndDot(unittest.TestCase):
         self.assertEqual(len(lines), 3)
         self.assertTrue(all(len(line) <= 21 for line in lines))
 
+    def test_wrap_title_keeps_parentheses_whole(self) -> None:
+        self.assertEqual(
+            wrap_title("Physics 1 (with Calculus)", 21), ["Physics 1", "(with Calculus)"]
+        )
+        lines = wrap_title("Topics (a very long aside that cannot fit)", 20)
+        self.assertTrue(all(len(line) <= 20 for line in lines))
+
     def test_format_course_label_escapes_html_and_supports_compact(self) -> None:
         course = Course(
             code="CS 101",

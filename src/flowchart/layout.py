@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+import re
 import textwrap
 
 from .models import Chart, Course, Edge, Term
@@ -16,6 +17,9 @@ from .theme import (
     META_FONT_SIZE,
     TITLE_FONT_SIZE,
 )
+
+
+NBSP = "\N{NO-BREAK SPACE}"
 
 
 def font_sizes(compact: bool = False) -> tuple[int, int, int]:
@@ -39,16 +43,26 @@ def text_cell_width(
 
 
 def wrap_title(title: str, max_width: int) -> list[str]:
-    """Wrap long course titles into balanced lines."""
+    """Wrap long course titles into balanced lines, keeping parentheses whole."""
     if len(title) <= max_width:
         return [title]
+    # textwrap does not break at no-break spaces, so they hold a phrase together.
+    title = re.sub(
+        r"\([^()]*\)",
+        lambda m: m[0].replace(" ", NBSP) if len(m[0]) <= max_width else m[0],
+        title,
+    )
+    return [line.replace(NBSP, " ") for line in _balanced_lines(title, max_width)]
+
+
+def _balanced_lines(title: str, max_width: int) -> list[str]:
     initial = textwrap.wrap(title, width=max_width, break_long_words=False)
     target_lines = len(initial)
     if target_lines <= 1:
         return initial
     # Narrow the wrap width as far as possible without adding another line so
     # multi-line titles look visually balanced rather than ragged.
-    longest_word = max(len(word) for word in title.split())
+    longest_word = max(len(word) for word in title.split(" "))
     for width in range(max(longest_word, len(title) // target_lines), max_width):
         wrapped = textwrap.wrap(title, width=width, break_long_words=False)
         if len(wrapped) <= target_lines:
