@@ -44,7 +44,7 @@
 
           installPhase = ''
             runHook preInstall
-            install -Dm644 -t $out *.svg *.pdf *.json
+            install -Dm644 -t $out build/*.svg build/*.pdf build/*.json
             runHook postInstall
           '';
         };
