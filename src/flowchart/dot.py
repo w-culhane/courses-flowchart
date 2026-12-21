@@ -3,7 +3,13 @@
 from collections.abc import Sequence
 import html
 
-from .layout import course_title_lines, font_sizes, term_label_id, use_dual_timeline
+from .layout import (
+    course_title_lines,
+    font_sizes,
+    isolated_group_edges,
+    term_label_id,
+    use_dual_timeline,
+)
 from .models import Chart, Course, Edge, Group, Term
 from .theme import (
     BORDER_COLOR,
@@ -263,6 +269,20 @@ def _render_edges(edges: Sequence[Edge]) -> str:
     return "\n".join(lines)
 
 
+def _render_isolated_group_edges(chart: Chart, edges: Sequence[Edge]) -> str:
+    affinity_edges = isolated_group_edges(chart, edges)
+    if not affinity_edges:
+        return ""
+    lines = [
+        "    // Invisible group affinity for isolated courses",
+        "    {edge [style=invis];",
+    ]
+    for source_id, target_id in affinity_edges:
+        lines.append(f"        {dot_quote(source_id)} -> {dot_quote(target_id)};")
+    lines.append("    }")
+    return "\n".join(lines)
+
+
 def render_dot(
     graph_name: str,
     chart: Chart,
@@ -291,6 +311,7 @@ def render_dot(
             compact=compact,
         ),
         _render_edges(edges),
+        _render_isolated_group_edges(chart, edges),
     ]
     body = "\n\n".join(section for section in sections if section)
     return f"digraph {dot_quote(graph_name)} {{\n{body}\n}}\n"

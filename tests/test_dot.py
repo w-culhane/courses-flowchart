@@ -3,7 +3,7 @@
 import unittest
 
 from flowchart.dot import dot_quote, format_course_label, render_dot
-from flowchart.layout import use_dual_timeline, wrap_title
+from flowchart.layout import isolated_group_edges, use_dual_timeline, wrap_title
 from flowchart.models import Chart, Course, Edge, Group, Instructor, Term
 
 
@@ -86,6 +86,38 @@ class TestLayoutAndDot(unittest.TestCase):
         self.assertIn("mclimit=100;", dot)
         self.assertNotIn('group="CS"', dot)
         self.assertIn('group="timeline (top)"', dot)
+
+    def test_isolated_group_edges_anchor_standalone_courses(self) -> None:
+        c1 = Course("CS 101", "Intro", 3, (), (), (), (), 0, "CS 101")
+        c2 = Course("CS 201", "Data", 3, (), ("CS 101",), (), (), 1, "CS 201")
+        c3 = Course("CS 490", "Research", 1, (), (), (), (), 2, "CS 490")
+        e1 = Course("ART 101", "Drawing", 3, (), (), (), (), 0, "ART 101")
+        e2 = Course("ART 201", "Painting", 3, (), (), (), (), 1, "ART 201")
+        s1 = Course("MUS 101", "Choir", 1, (), (), (), (), 0, "MUS 101")
+        chart = Chart(
+            groups=(
+                Group("CS", ("CS",), (), "#b3d5e8"),
+                Group("Art", ("ART",), (), "#fae2b3"),
+                Group("Music", ("MUS",), (), "white"),
+            ),
+            terms=(
+                Term("Fall", (c1, e1, s1)),
+                Term("Spring", (c2, e2)),
+                Term("Fall 2", (c3,)),
+            ),
+        )
+        edges = [Edge("CS 101", "CS 201")]
+
+        affinity = isolated_group_edges(chart, edges)
+        self.assertEqual(affinity, [("CS 201", "CS 490"), ("ART 101", "ART 201")])
+
+        dot = render_dot("sample", chart, edges)
+        self.assertIn("Invisible group affinity", dot)
+        self.assertIn('"CS 201" -> "CS 490";', dot)
+        self.assertIn('"ART 101" -> "ART 201";', dot)
+
+        ungrouped = Chart(groups=(), terms=chart.terms)
+        self.assertEqual(isolated_group_edges(ungrouped, edges), [])
 
 
 if __name__ == "__main__":

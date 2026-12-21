@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 import textwrap
 
-from .models import Term
+from .models import Chart, Course, Edge, Term
 from .theme import (
     CELL_PADDING,
     CHAR_ASPECT,
@@ -100,3 +100,57 @@ def term_label_id(term: Term, position: str) -> str:
 def use_dual_timeline(terms: Sequence[Term]) -> bool:
     """Repeat term labels at top and bottom when a chart is tall or wide."""
     return len(terms) >= 6 or any(len(term.courses) >= 5 for term in terms)
+
+
+def isolated_group_edges(chart: Chart, edges: Sequence[Edge]) -> list[tuple[str, str]]:
+    """Link degree-0 courses to their nearest same-group peer in another term.
+
+    Invisible affinity edges pull standalone courses into their subject band
+    instead of letting Graphviz float them at the outer edge of the chart.
+    """
+    if not chart.groups:
+        return []
+
+    degree: dict[str, int] = {
+        course.node_id: 0 for term in chart.terms for course in term.courses
+    }
+    for edge in edges:
+        degree[edge.source_id] += 1
+        degree[edge.target_id] += 1
+
+    courses_by_group: dict[str, list[Course]] = {}
+    for term in chart.terms:
+        for course in term.courses:
+            group_name = chart.group_of(course).name
+            courses_by_group.setdefault(group_name, []).append(course)
+
+    result: list[tuple[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for courses in courses_by_group.values():
+        isolated = [course for course in courses if degree[course.node_id] == 0]
+        if not isolated:
+            continue
+        connected = [course for course in courses if degree[course.node_id] > 0]
+        for course in isolated:
+            candidates = [
+                peer for peer in connected if peer.term_index != course.term_index
+            ] or [peer for peer in courses if peer.term_index != course.term_index]
+            if not candidates:
+                continue
+            anchor = min(
+                candidates,
+                key=lambda peer: (
+                    abs(peer.term_index - course.term_index),
+                    0 if peer.term_index < course.term_index else 1,
+                    -degree[peer.node_id],
+                ),
+            )
+            pair = (
+                (anchor.node_id, course.node_id)
+                if anchor.term_index < course.term_index
+                else (course.node_id, anchor.node_id)
+            )
+            if pair not in seen:
+                seen.add(pair)
+                result.append(pair)
+    return result
