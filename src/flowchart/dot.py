@@ -10,8 +10,8 @@ from .layout import (
     course_title_lines,
     font_sizes,
     isolated_group_edges,
+    repeats_term_labels,
     term_label_id,
-    use_dual_timeline,
 )
 from .models import Chart, Course, Edge, Group, Term
 from .theme import (
@@ -119,7 +119,7 @@ def _legend_swatch(color: str) -> str:
 
 
 def _render_legend(groups: tuple[Group, ...], edges: Sequence[Edge]) -> str:
-    """Render the legend as an HTML-like graph label below the timeline.
+    """Render the legend as an HTML-like graph label below the chart.
 
     The sample box spans every row and the groups wrap across them, so every
     part is a similar height and none is stretched. Only line types in use appear.
@@ -159,7 +159,7 @@ def _render_legend(groups: tuple[Group, ...], edges: Sequence[Edge]) -> str:
             )
     body = "".join(f"<TR>{''.join(cells)}</TR>" for cells in rows)
     inner = f'<TABLE BORDER="0" CELLSPACING="4" CELLPADDING="2">{body}</TABLE>'
-    # Wrap with a top spacer row so the legend sits cleanly below the timeline.
+    # Wrap with a top spacer row so the legend sits cleanly below the chart.
     outer = (
         '<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0">'
         '<TR><TD HEIGHT="14"><FONT POINT-SIZE="1"> </FONT></TD></TR>'
@@ -188,13 +188,13 @@ def _term_header_label(term: Term, *, show_credits: bool = True) -> str:
     )
 
 
-def _render_term_timeline(terms: Sequence[Term]) -> str:
+def _render_term_labels(terms: Sequence[Term]) -> str:
     if not terms:
         return ""
-    positions = ("top", "bottom") if use_dual_timeline(terms) else ("top",)
+    positions = ("top", "bottom") if repeats_term_labels(terms) else ("top",)
     lines: list[str] = []
     for position in positions:
-        group = dot_quote(f"timeline ({position})")
+        group = dot_quote(f"term labels ({position})")
         chain = " -> ".join(
             dot_quote(term_label_id(term, position)) for term in terms
         )
@@ -224,7 +224,7 @@ def _render_rank_groups(
     for bus_node in bus_nodes:
         bus_by_term.setdefault(bus_node.term_index, []).append(bus_node.node_id)
 
-    dual = use_dual_timeline(terms)
+    repeated = repeats_term_labels(terms)
     lines = ["    {node [shape=none,margin=0];"]
     for term_index, term in enumerate(terms):
         rank_nodes = [
@@ -232,7 +232,7 @@ def _render_rank_groups(
             *(c.node_id for c in term.courses),
             *bus_by_term.get(term_index, ()),
         ]
-        if dual:
+        if repeated:
             rank_nodes.append(term_label_id(term, "bottom"))
         members = " ".join(f"{dot_quote(node_id)};" for node_id in rank_nodes)
         lines.append(f"        {{rank=same; {members}}}")
@@ -244,7 +244,7 @@ def _render_rank_groups(
     lines.append("    {edge [style=invis];")
     for term_index, term in enumerate(terms):
         top = term_label_id(term, "top")
-        ends = [term_label_id(term, "bottom")] if dual else []
+        ends = [term_label_id(term, "bottom")] if repeated else []
         course_ids = [course.node_id for course in term.courses]
         free_ids = [*bus_by_term.get(term_index, ())]
         if not chain_courses:
@@ -379,7 +379,7 @@ def render_dot(
         f"    ranksep={ranksep}; nodesep={nodesep}; rankdir=LR; splines=spline;"
         " outputorder=edgesfirst; mclimit=100;",
         _render_legend(chart.groups, edges) if include_legend else "",
-        _render_term_timeline(chart.terms),
+        _render_term_labels(chart.terms),
         _render_rank_groups(chart.terms, bus_nodes, chain_courses=chain_courses),
         _render_course_nodes(
             chart,

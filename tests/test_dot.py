@@ -7,7 +7,7 @@ from flowchart.layout import (
     BUS_NODE_PREFIX,
     bundle_edges,
     isolated_group_edges,
-    use_dual_timeline,
+    repeats_term_labels,
     wrap_title,
 )
 from flowchart.models import Chart, Course, Edge, Group, Instructor, Term
@@ -51,12 +51,12 @@ class TestLayoutAndDot(unittest.TestCase):
         self.assertIn('POINT-SIZE="11"', compact)
         self.assertIn('POINT-SIZE="10"', compact)
 
-    def test_use_dual_timeline_thresholds(self) -> None:
+    def test_repeats_term_labels_thresholds(self) -> None:
         small = [Term(f"T{i}", ()) for i in range(5)]
-        self.assertFalse(use_dual_timeline(small))
+        self.assertFalse(repeats_term_labels(small))
 
         wide = [Term(f"T{i}", ()) for i in range(6)]
-        self.assertTrue(use_dual_timeline(wide))
+        self.assertTrue(repeats_term_labels(wide))
 
         tall = [
             Term(
@@ -67,7 +67,7 @@ class TestLayoutAndDot(unittest.TestCase):
                 ),
             )
         ]
-        self.assertTrue(use_dual_timeline(tall))
+        self.assertTrue(repeats_term_labels(tall))
 
     def test_render_dot_legend_and_edges(self) -> None:
         c1 = Course("CS 101", "Intro", 3, (), (), (), (), 0, "CS 101")
@@ -99,7 +99,7 @@ class TestLayoutAndDot(unittest.TestCase):
         self.assertIn("mclimit=100;", dot)
         self.assertIn("splines=spline;", dot)
         self.assertNotIn('group="CS"', dot)
-        self.assertIn('group="timeline (top)"', dot)
+        self.assertIn('group="term labels (top)"', dot)
         self.assertIn("edge [style=invis, weight=100];", dot)
 
     def test_legend_lists_only_line_types_in_use(self) -> None:

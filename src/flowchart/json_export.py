@@ -4,8 +4,8 @@ from .layout import (
     BUS_NODE_PREFIX,
     course_title_lines,
     font_sizes,
+    repeats_term_labels,
     term_label_id,
-    use_dual_timeline,
 )
 from .models import Chart
 from .theme import DARK_CANVAS, DARK_PALETTE, LINE_PALETTE
@@ -92,7 +92,7 @@ def build_layout_json(
         if "pos" in obj and "name" in obj:
             by_name[obj["name"]] = obj
 
-    positions = ("top", "bottom") if use_dual_timeline(chart.terms) else ("top",)
+    positions = ("top", "bottom") if repeats_term_labels(chart.terms) else ("top",)
 
     terms_out = []
     for term in chart.terms:

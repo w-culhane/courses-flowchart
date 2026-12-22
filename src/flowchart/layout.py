@@ -1,4 +1,4 @@
-"""Shared text measurement, title wrapping, and timeline layout helpers."""
+"""Shared text measurement, title wrapping, and layout helpers."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
@@ -112,8 +112,8 @@ def term_label_id(term: Term, position: str) -> str:
     return f"{term.name} ({position})"
 
 
-def use_dual_timeline(terms: Sequence[Term]) -> bool:
-    """Repeat term labels at top and bottom when a chart is tall or wide."""
+def repeats_term_labels(terms: Sequence[Term]) -> bool:
+    """Whether a chart is tall or wide enough to repeat its term labels below."""
     return len(terms) >= 6 or any(len(term.courses) >= 5 for term in terms)
 
 
