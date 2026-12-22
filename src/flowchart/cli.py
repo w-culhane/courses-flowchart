@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 import tomllib
 
+from .bands import term_bands
 from .dot import render_dot
 from .json_export import build_layout_json
 from .loader import load_chart, resolve_edges
@@ -73,6 +74,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         metavar="COURSES.toml",
         help="Read Graphviz -Tjson from stdin and write clean layout JSON.",
+    )
+    parser.add_argument(
+        "--bands",
+        type=Path,
+        metavar="COURSES.toml",
+        help="Read Graphviz -Tjson from stdin and write term bands for _background.",
     )
     parser.add_argument(
         "--check",
@@ -147,7 +154,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             sys.exit(f"--style-svg: {error}")
         return
 
-    courses = args.check or args.to_json or args.courses
+    courses = args.check or args.bands or args.to_json or args.courses
     if courses is None:
         parser.error("COURSES.toml is required")
     chart, presentation = load_inputs(courses, args.layout)
@@ -163,6 +170,10 @@ def main(argv: Sequence[str] | None = None) -> None:
                 f"Run 'make tune NAME={courses.stem}' to look for a better course"
                 f" order, or adjust the limits in {args.layout}."
             )
+        return
+
+    if args.bands is not None:
+        print(term_bands(chart, json.load(sys.stdin)))
         return
 
     if args.to_json is not None:

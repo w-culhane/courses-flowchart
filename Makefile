@@ -22,6 +22,7 @@ SOURCES := $(wildcard $(DATA_DIR)/courses_*.toml)
 NAMES := $(patsubst $(DATA_DIR)/%.toml,%,$(SOURCES))
 
 GVS := $(NAMES:%=$(BUILD_DIR)/%.gv)
+BANDS := $(NAMES:%=$(BUILD_DIR)/%.bands)
 JSON_GVS := $(NAMES:%=$(BUILD_DIR)/%.json.gv)
 PDFS := $(NAMES:%=$(BUILD_DIR)/%.pdf)
 SVGS := $(NAMES:%=$(BUILD_DIR)/%.svg)
@@ -29,7 +30,7 @@ JSONS := $(NAMES:%=$(BUILD_DIR)/%.json)
 
 JSON_PYARGS := --compact --char-aspect 0.60 --cell-padding 4 --max-title-width 21 --ranksep 0.45 --nodesep 0.28 --no-legend
 
-.SECONDARY: $(GVS) $(JSON_GVS)
+.SECONDARY: $(GVS) $(BANDS) $(JSON_GVS)
 
 all: pdf svg json
 
@@ -60,11 +61,16 @@ test:
 $(BUILD_DIR):
 	mkdir -p $@
 
-$(BUILD_DIR)/%.pdf: $(BUILD_DIR)/%.gv | $(BUILD_DIR)
-	dot $< -Tpdf:cairo $(DOTARGS) -o $@
+# Bands need the finished layout, so lay out once to place them and again to draw.
+$(BUILD_DIR)/%.bands: $(BUILD_DIR)/%.gv
+	dot $< -Tjson $(DOTARGS) | $(FLOWCHART) --layout $(LAYOUT_DIR)/$*.toml --bands $(DATA_DIR)/$*.toml > $@.tmp
+	mv $@.tmp $@
 
-$(BUILD_DIR)/%.svg: $(BUILD_DIR)/%.gv $(PY_SOURCES) | $(BUILD_DIR)
-	dot $< -Tsvg:cairo $(DOTARGS) | $(FLOWCHART) --style-svg --layout $(LAYOUT_DIR)/$*.toml $(DATA_DIR)/$*.toml > $@.tmp
+$(BUILD_DIR)/%.pdf: $(BUILD_DIR)/%.gv $(BUILD_DIR)/%.bands
+	dot $< -Tpdf:cairo $(DOTARGS) -G_background="$$(cat $(word 2,$^))" -o $@
+
+$(BUILD_DIR)/%.svg: $(BUILD_DIR)/%.gv $(BUILD_DIR)/%.bands $(PY_SOURCES) | $(BUILD_DIR)
+	dot $< -Tsvg:cairo $(DOTARGS) -G_background="$$(cat $(word 2,$^))" | $(FLOWCHART) --style-svg --layout $(LAYOUT_DIR)/$*.toml $(DATA_DIR)/$*.toml > $@.tmp
 	mv $@.tmp $@
 
 $(BUILD_DIR)/%.json: $(BUILD_DIR)/%.json.gv $(DATA_DIR)/%.toml $(LAYOUT_DIR)/%.toml $(PY_SOURCES) | $(BUILD_DIR)

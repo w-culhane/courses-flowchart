@@ -113,10 +113,10 @@ class TestWithGraphviz(unittest.TestCase):
             main(args)
         return out.getvalue()
 
-    def dot(self, layout: Path, output: str) -> str:
+    def dot(self, layout: Path, output: str, *options: str) -> str:
         source = self.run_main(["--layout", str(layout), self.COURSES])
         return subprocess.run(
-            ["dot", f"-T{output}"],
+            ["dot", f"-T{output}", *options],
             input=source,
             capture_output=True,
             text=True,
@@ -134,6 +134,15 @@ class TestWithGraphviz(unittest.TestCase):
         }
         self.assertEqual(len(payload["courses"]), 12)
         self.assertEqual({(e["from"], e["to"]) for e in payload["edges"]}, wanted)
+
+    def test_bands_are_drawn_behind_the_chart(self) -> None:
+        layout = ROOT / "layout" / "courses_grad.toml"
+        args = ["--layout", str(layout), "--bands", self.COURSES]
+        bands = self.run_main(args, self.dot(layout, "json")).strip()
+        svg = self.dot(layout, "svg:cairo", f"-G_background={bands}")
+        fill = 'fill="rgb(96.078431%, 96.078431%, 96.078431%)"'
+        self.assertEqual(svg.count(fill), 1)
+        self.assertLess(svg.index(fill), svg.index('fill="rgb(70.196078%'))
 
     def test_check_fails_when_a_limit_is_broken(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

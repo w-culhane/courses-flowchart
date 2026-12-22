@@ -4,7 +4,9 @@ from collections.abc import Mapping
 import re
 
 from .theme import (
+    BAND_COLOR,
     BORDER_COLOR,
+    DARK_BAND_COLOR,
     DARK_CANVAS,
     DARK_PALETTE,
     EDGE_COLOR,
@@ -30,7 +32,7 @@ def _svg_stylesheet(dark_fills: Mapping[str, str]) -> str:
     )
     line_rules = "\n".join(
         f'    .flowchart-chart path[{attr}="{_cairo_rgb(light)}"] {{ {attr}: {dark}; }}'
-        for light, dark in LINE_PALETTE.values()
+        for light, dark in (*LINE_PALETTE.values(), (BAND_COLOR, DARK_BAND_COLOR))
         for attr in ("stroke", "fill")
     )
     return (
