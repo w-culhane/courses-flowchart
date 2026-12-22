@@ -6,7 +6,6 @@ from itertools import combinations
 import math
 
 from .json_export import node_rect
-from .layout import term_label_id
 from .models import Chart
 
 Point = tuple[float, float]
@@ -147,7 +146,7 @@ def _detour(points: list[Point]) -> float:
 
 
 def measure(chart: Chart, dot_json: dict) -> Quality:
-    """Measure requisite lines, ignoring the timeline and invisible edges."""
+    """Measure requisite lines, ignoring invisible edges."""
     names = {obj["_gvid"]: obj["name"] for obj in dot_json.get("objects", [])}
     course_ids = {course.node_id for term in chart.terms for course in term.courses}
     boxes = {
@@ -155,16 +154,11 @@ def measure(chart: Chart, dot_json: dict) -> Quality:
         for obj in dot_json.get("objects", [])
         if obj["name"] in course_ids
     }
-    labels = {
-        term_label_id(term, position)
-        for term in chart.terms
-        for position in ("top", "bottom")
-    }
     lines = []
     dense_lines = []
     for edge in dot_json.get("edges", []):
         tail, head = names[edge["tail"]], names[edge["head"]]
-        if edge.get("style") == "invis" or tail in labels:
+        if edge.get("style") == "invis":
             continue
         points = _sample_edge(edge)
         if points:

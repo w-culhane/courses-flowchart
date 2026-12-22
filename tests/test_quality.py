@@ -79,15 +79,17 @@ class TestQuality(unittest.TestCase):
         quality = measure(chart_of(*"ABC"), dot_json)
         self.assertAlmostEqual(quality.clearance, 1, places=6)
 
-    def test_invisible_and_timeline_edges_are_ignored(self) -> None:
+    def test_invisible_edges_are_ignored(self) -> None:
         dot_json = geometry(
-            {"A": (0, 0), "B": (100, 0), "Fall (top)": (0, 50)},
+            {"A": (0, 0), "B": (100, 0), "C": (0, 50)},
             [
                 ("A", "B", straight(5, 0, 95, 0)),
-                ("Fall (top)", "B", straight(0, -9, 95, 9)),
+                ("C", "B", straight(0, -9, 95, 12)),
             ],
         )
-        self.assertEqual(measure(chart_of("A", "B"), dot_json).crossings, 0)
+        self.assertEqual(measure(chart_of("A", "B", "C"), dot_json).crossings, 1)
+        dot_json["edges"][1]["style"] = "invis"
+        self.assertEqual(measure(chart_of("A", "B", "C"), dot_json).crossings, 0)
 
     def test_violations_respect_limit_direction(self) -> None:
         quality = Quality(10, 1, 0.5, 6.0, 0, 100)

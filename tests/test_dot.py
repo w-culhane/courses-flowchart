@@ -100,6 +100,7 @@ class TestLayoutAndDot(unittest.TestCase):
         self.assertIn("splines=spline;", dot)
         self.assertNotIn('group="CS"', dot)
         self.assertIn('group="timeline (top)"', dot)
+        self.assertIn("edge [style=invis, weight=100];", dot)
 
     def test_legend_lists_only_line_types_in_use(self) -> None:
         courses = tuple(

@@ -11,7 +11,6 @@ from .theme import (
     LINE_PALETTE,
     MUTED_TEXT_COLOR,
     TEXT_COLOR,
-    TIMELINE_COLOR,
 )
 
 
@@ -43,11 +42,8 @@ def _svg_stylesheet(dark_fills: Mapping[str, str]) -> str:
         f'    .flowchart-chart g[fill="{_cairo_rgb(TEXT_COLOR)}"] {{ fill: #e8e8e8; }}\n'
         f'    .flowchart-chart g[fill="{_cairo_rgb(MUTED_TEXT_COLOR)}"] {{ fill: #a8a8a8; }}\n'
         f'    .flowchart-chart g[fill="{_cairo_rgb(EDGE_COLOR)}"] {{ fill: #999999; }}\n'
-        f'    .flowchart-chart g[fill="{_cairo_rgb(TIMELINE_COLOR)}"] {{ fill: #909090; }}\n'
         f'    .flowchart-chart path[stroke="{_cairo_rgb(BORDER_COLOR)}"] {{ stroke: #7a7a7a; }}\n'
         f'    .flowchart-chart path[fill="{_cairo_rgb(BORDER_COLOR)}"] {{ fill: #7a7a7a; }}\n'
-        f'    .flowchart-chart path[stroke="{_cairo_rgb(TIMELINE_COLOR)}"] {{ stroke: #6a6a6a; }}\n'
-        f'    .flowchart-chart path[fill="{_cairo_rgb(TIMELINE_COLOR)}"] {{ fill: #6a6a6a; }}\n'
         f'    .flowchart-chart path[fill="{_cairo_rgb("#ffffff")}"] {{ fill: {DARK_CANVAS}; }}\n'
         f"{palette_rules}\n"
         f"{line_rules}\n"

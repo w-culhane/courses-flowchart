@@ -92,17 +92,13 @@ def build_layout_json(
         if "pos" in obj and "name" in obj:
             by_name[obj["name"]] = obj
 
-    dual = use_dual_timeline(chart.terms)
-    positions = ("top", "bottom") if dual else ("top",)
+    positions = ("top", "bottom") if use_dual_timeline(chart.terms) else ("top",)
 
     terms_out = []
-    term_node_names: set[str] = set()
     for term in chart.terms:
         headers = []
         for position in positions:
-            node_name = term_label_id(term, position)
-            term_node_names.add(node_name)
-            obj = by_name[node_name]
+            obj = by_name[term_label_id(term, position)]
             gx0, gy0, gx1, gy1 = node_rect(obj)
             headers.append(
                 {
@@ -166,7 +162,6 @@ def build_layout_json(
             )
 
     edges_out = []
-    timeline_edges_out = []
     bus_trunks: dict[str, tuple[str, list[list[list[float]]]]] = {}
     pending_course_edges: list[tuple[str, str, bool, list[list[list[float]]], str]] = []
 
@@ -189,12 +184,7 @@ def build_layout_json(
         tail_name = by_gvid[edge["tail"]]["name"]
         head_name = by_gvid[edge["head"]]["name"]
 
-        if tail_name in term_node_names and head_name in term_node_names:
-            d_str = " ".join(
-                _spline_path_d(points, tx, ty_top) for points in point_lists
-            )
-            timeline_edges_out.append({"d": d_str, "arrow": arrow_str})
-        elif head_name.startswith(BUS_NODE_PREFIX):
+        if head_name.startswith(BUS_NODE_PREFIX):
             bus_trunks[head_name] = (tail_name, point_lists)
         else:
             pending_course_edges.append(
@@ -276,7 +266,6 @@ def build_layout_json(
         "height": canvas_h,
         "groups": groups_out,
         "terms": terms_out,
-        "timeline_edges": timeline_edges_out,
         "courses": courses_out,
         "edges": edges_out,
         "junctions": junctions_out,

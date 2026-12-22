@@ -23,7 +23,6 @@ from .theme import (
     MAX_TITLE_WIDTH,
     MUTED_TEXT_COLOR,
     TEXT_COLOR,
-    TIMELINE_COLOR,
 )
 
 
@@ -120,7 +119,7 @@ def _legend_swatch(color: str) -> str:
 
 
 def _render_legend(groups: tuple[Group, ...], edges: Sequence[Edge]) -> str:
-    """Render the legend as an HTML-like graph label below the chart.
+    """Render the legend as an HTML-like graph label below the timeline.
 
     The sample box spans every row and the groups wrap across them, so every
     part is a similar height and none is stretched. Only line types in use appear.
@@ -200,9 +199,9 @@ def _render_term_timeline(terms: Sequence[Term]) -> str:
             dot_quote(term_label_id(term, position)) for term in terms
         )
         lines.append(f'    {{node [shape=none,margin="0.06,0.14",group={group}];')
-        lines.append(
-            f'        edge [color="{TIMELINE_COLOR}", arrowsize=0.7, penwidth=1.2, weight=100];'
-        )
+        # Invisible links hold the labels in a straight row. Drawn, they would
+        # look like requisites.
+        lines.append("        edge [style=invis, weight=100];")
         lines.append(f"        {chain};")
         lines.append("    }")
         for term in terms:

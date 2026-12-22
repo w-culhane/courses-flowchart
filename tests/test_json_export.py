@@ -79,15 +79,6 @@ class TestJsonExport(unittest.TestCase):
             "edges": [
                 # Invisible layout edge must be dropped
                 {"tail": 0, "head": 2, "style": "invis", "_draw_": []},
-                # Timeline edge
-                {
-                    "tail": 0,
-                    "head": 1,
-                    "_draw_": [{"op": "b", "points": [[80, 90], [120, 90]]}],
-                    "_hdraw_": [
-                        {"op": "P", "points": [[120, 90], [115, 93], [115, 87]]}
-                    ],
-                },
                 # Course edge with cubic Bezier spline
                 {
                     "tail": 2,
@@ -132,7 +123,6 @@ class TestJsonExport(unittest.TestCase):
         self.assertEqual(course1["h"], 40.0)
         self.assertEqual(course1["instructor_label"], "A. Lovelace")
 
-        self.assertEqual(len(payload["timeline_edges"]), 1)
         self.assertEqual(len(payload["edges"]), 1)
         edge = payload["edges"][0]
         self.assertEqual(edge["from"], "CS 101")
